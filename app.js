@@ -291,7 +291,8 @@ async function cargarInstaladores() {
   try {
     const r = await api('repo_lista');
     const cont = $('#instaladoresLista'); cont.innerHTML = '';
-    (r.files || []).forEach(f => {
+    const files = [...(r.files || [])].sort((a, b) => new Date(b.creado || 0) - new Date(a.creado || 0));
+    files.forEach(f => {
       const div = document.createElement('div'); div.className = 'tj';
       div.innerHTML = `
         <h3>${f.nombre}</h3>
@@ -310,5 +311,28 @@ async function cargarInstaladores() {
     });
   } catch (e) { /* silencioso */ }
 }
+
+$('#repoSubirBtn').onclick = async () => {
+  const archivoInput = $('#repoArchivo'), versionInput = $('#repoVersion'), msg = $('#repoSubirMsg');
+  const file = archivoInput.files && archivoInput.files[0];
+  const version = versionInput.value.trim();
+  msg.textContent = '';
+  if (!file) { msg.textContent = 'Elige el instalador .exe.'; return; }
+  if (!/^\d+(\.\d+){1,3}$/.test(version)) { msg.textContent = 'Escribe la versión en formato 5.99.450.'; return; }
+  const btn = $('#repoSubirBtn'); btn.disabled = true;
+  try {
+    msg.textContent = 'Preparando subida…';
+    const r = await api('repo_url', { v: version, name: file.name });
+    if (!r.subir_a) { msg.textContent = 'No se pudo preparar la subida: ' + (r.error || 'sin respuesta'); btn.disabled = false; return; }
+    msg.textContent = 'Subiendo ' + file.name + '…';
+    const up = await fetch(r.subir_a, { method: 'PUT', headers: { 'content-type': file.type || 'application/octet-stream' }, body: file });
+    if (!up.ok) { msg.textContent = 'Falló la subida (' + up.status + ').'; btn.disabled = false; return; }
+    msg.textContent = '✔ Publicado como ' + r.nombre;
+    archivoInput.value = ''; versionInput.value = '';
+    cargarInstaladores();
+  } catch (e) {
+    msg.textContent = 'Error: ' + (e && e.message || e);
+  } finally { btn.disabled = false; }
+};
 
 initLogin();

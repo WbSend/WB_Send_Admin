@@ -92,6 +92,13 @@
       <div class="barra-vista">
         <h2>Instaladores publicados</h2>
       </div>
+      <div class="tj" style="max-width:420px; margin-bottom:14px;">
+        <h3>Subir y publicar</h3>
+        <label>Archivo (.exe)<input type="file" id="repoArchivo" accept=".exe"></label>
+        <label>Versión (ej. 5.99.450)<input type="text" id="repoVersion" placeholder="5.99.450"></label>
+        <button class="btn btn-primario" id="repoSubirBtn">Subir y publicar</button>
+        <div class="nota" id="repoSubirMsg"></div>
+      </div>
       <div id="instaladoresLista" class="lista-tarjetas"></div>
     </section>
 

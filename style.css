@@ -27,15 +27,16 @@ input[type=password],input[type=text]{
   background:var(--panel2); color:var(--texto); font-size:1rem;
 }
 .btn{
-  border:none; border-radius:10px; padding:12px 18px; font-size:.95rem; font-weight:700;
-  cursor:pointer; color:#fff;
+  border:1px solid var(--borde); border-radius:9px; padding:9px 15px; font-size:.85rem; font-weight:700;
+  cursor:pointer; background:var(--panel2); color:var(--texto);
 }
-.btn-primario{background:var(--pri); color:#07261f; width:100%; margin-top:6px;}
-.btn-primario:hover{background:var(--pri2); color:#fff;}
-.btn-chico{padding:8px 14px; font-size:.85rem;}
+.btn:hover{background:var(--borde);}
+.btn-primario{background:var(--pri); color:#07261f; border-color:var(--pri); width:100%; margin-top:6px;}
+.btn-primario:hover{background:var(--pri2); color:#fff; border-color:var(--pri2);}
+.btn-chico{padding:6px 12px; font-size:.78rem;}
 .btn-tenue{background:var(--panel2); color:var(--texto); border:1px solid var(--borde);}
-.btn-peligro{background:var(--rojo); color:#390d0d;}
-.btn-peligro:hover{background:#ff5c5c; color:#fff;}
+.btn-peligro{background:var(--rojo); color:#390d0d; border-color:var(--rojo);}
+.btn-peligro:hover{background:#ff5c5c; color:#fff; border-color:#ff5c5c;}
 .error{color:#fca5a5; font-size:.85rem; margin-top:10px;}
 .nota{font-size:.75rem; color:var(--tenue); margin-top:16px; line-height:1.4;}
 
@@ -61,16 +62,16 @@ main{padding:16px; max-width:1100px; margin:0 auto;}
 .estado-carga{color:var(--tenue); font-size:.8rem;}
 .filtro{flex:1; min-width:180px; padding:10px 12px; border-radius:8px; border:1px solid var(--borde); background:var(--panel2); color:var(--texto);}
 
-.lista-tarjetas{display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:12px;}
-.tj{background:var(--panel); border:1px solid var(--borde); border-radius:14px; padding:14px;}
-.tj h3{margin:0 0 6px; font-size:1rem;}
-.tj .fila{display:flex; justify-content:space-between; font-size:.82rem; color:var(--tenue); margin:3px 0;}
+.lista-tarjetas{display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px;}
+.tj{background:var(--panel); border:1px solid var(--borde); border-radius:12px; padding:11px;}
+.tj h3{margin:0 0 5px; font-size:.92rem;}
+.tj .fila{display:flex; justify-content:space-between; font-size:.78rem; color:var(--tenue); margin:2px 0;}
 .tj .fila b{color:var(--texto); font-weight:500;}
-.badge{display:inline-block; padding:2px 10px; border-radius:999px; font-size:.72rem; font-weight:700;}
+.badge{display:inline-block; padding:1px 9px; border-radius:999px; font-size:.68rem; font-weight:700;}
 .badge-activa{background:var(--priS); color:var(--pri);}
 .badge-suspendida{background:var(--ambarS); color:var(--ambar);}
 .badge-revocada,.badge-bloqueada{background:var(--rojoS); color:var(--rojo);}
-.tj-acciones{display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;}
+.tj-acciones{display:flex; gap:5px; flex-wrap:wrap; margin-top:8px;}
 
 .modal{position:fixed; inset:0; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; z-index:50; padding:16px;}
 .modal-caja{background:var(--panel); border:1px solid var(--borde); border-radius:14px; padding:20px; max-width:420px; width:100%;}
