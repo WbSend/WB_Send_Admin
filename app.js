@@ -307,6 +307,7 @@ function renderEmpresas() {
       <div class="tj-acciones">
         <button class="btn btn-chico" data-ver="${e.emp}">Ver detalle</button>
         <button class="btn btn-chico" data-lic="${e.emp}">+ Licencia</button>
+        <button class="btn btn-chico" data-admlin="${e.emp}">Línea del administrador</button>
         <button class="btn btn-chico btn-tenue" data-ent="${e.emp}">Mensaje de entrega</button>
         <button class="btn btn-chico btn-peligro" data-borrar="${e.emp}">Suspender empresa</button>
       </div>`;
@@ -314,6 +315,7 @@ function renderEmpresas() {
   });
   $$('[data-ver]', cont).forEach(b => b.onclick = () => verEmpresa(b.dataset.ver));
   $$('[data-lic]', cont).forEach(b => b.onclick = () => altaLicencia(b.dataset.lic));
+  $$('[data-admlin]', cont).forEach(b => b.onclick = () => altaLineaAdmin(b.dataset.admlin));
   $$('[data-ent]', cont).forEach(b => b.onclick = () => verEntrega(b.dataset.ent));
   $$('[data-borrar]', cont).forEach(b => b.onclick = async () => {
     const ok = await confirmar('Suspender empresa', `¿Suspender <b>${b.dataset.borrar}</b>? Esto revoca su acceso administrativo.`);
@@ -354,6 +356,18 @@ async function altaLicencia(emp) {
   const body = { id, emp, p: p || undefined, sec: sec || undefined };
   if (!sec) { if (!trans) { toast('Sin secreto: marca "modo transición" o pide el secreto al asesor.'); return; } body.transicion = true; body.hasta = Date.now() + Math.min(30, Math.max(1, dias)) * 86400000; }
   try { const r = await api('reg', body); toast('Licencia activada: ' + id); cargarLicencias(); } catch (e) { toast('Error: ' + e.message); }
+}
+
+async function altaLineaAdmin(emp) {
+  const ok = await confirmar('Línea del administrador — ' + emp, `
+    <label>Número de WhatsApp del administrador (con indicativo)<input id="fAdmP" type="text" placeholder="573001234567"></label>
+    <label>Secreto / clave del administrador (obligatorio)<input id="fAdmSec" type="text"></label>
+  `);
+  if (!ok) return;
+  const p = $('#fAdmP').value.replace(/\D/g, ''), sec = $('#fAdmSec').value.trim();
+  if (!p) { toast('Escribe el número.'); return; }
+  if (!/^[0-9a-fA-F]{32,64}$/.test(sec)) { toast('El secreto debe ser hexadecimal, de 32 a 64 caracteres.'); return; }
+  try { await api('adm_linea', { emp, p, sec }); toast('Línea de administrador activada.'); cargarLicencias(); } catch (e) { toast('Error: ' + e.message); }
 }
 
 async function verEntrega(emp) {
@@ -466,6 +480,22 @@ function initMantenimiento() {
     try { await api('planes_set', { planes }); $('#planesMsg').textContent = '✔ Guardado.'; } catch (e) { $('#planesMsg').textContent = 'Error: ' + e.message; }
   };
   $('#btnPlanesCargar').click();
+
+  $('#btnClasificar').onclick = async () => {
+    const n = $('#clasNum').value.replace(/\D/g, ''); const msg = $('#clasMsg'); if (!n) { msg.textContent = 'Escribe un número.'; return; }
+    try { const r = await api('clasificar', { n }); msg.textContent = 'Tipo: ' + r.tipo + (r.cc ? ' · indicativo ' + r.cc : '') + (r.motivo ? ' · ' + r.motivo : ''); }
+    catch (e) { msg.textContent = 'Error: ' + e.message; }
+  };
+  $('#btnPaisesCargar').onclick = async () => {
+    try { const r = await api('paises'); $('#paisesLista').value = (r.paises || []).join(','); $('#paisesMsg').textContent = ''; }
+    catch (e) { $('#paisesMsg').textContent = 'Error: ' + e.message; }
+  };
+  $('#btnPaisesGuardar').onclick = async () => {
+    const lista = $('#paisesLista').value.split(',').map(x => x.trim()).filter(Boolean);
+    try { const r = await api('paises', { lista }); $('#paisesLista').value = (r.paises || []).join(','); $('#paisesMsg').textContent = '✔ Guardado.'; }
+    catch (e) { $('#paisesMsg').textContent = 'Error: ' + e.message; }
+  };
+  $('#btnPaisesCargar').click();
 }
 
 async function cargarErrores() {

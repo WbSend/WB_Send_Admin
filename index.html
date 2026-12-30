@@ -137,6 +137,22 @@
         <div id="dupLista" style="margin-top:10px;"></div>
       </div>
       <div class="tj" style="max-width:460px; margin-top:12px;">
+        <h3>Clasificar número</h3>
+        <label>Número (con indicativo)<input id="clasNum" type="text" placeholder="573001234567"></label>
+        <button class="btn btn-chico" id="btnClasificar">Clasificar</button>
+        <div class="nota" id="clasMsg"></div>
+      </div>
+      <div class="tj" style="max-width:460px; margin-top:12px;">
+        <h3>Países habilitados</h3>
+        <p class="nota">Indicativos (sin +) que pueden activar licencia, separados por coma. Vacío = todos.</p>
+        <label>Indicativos<input id="paisesLista" type="text" placeholder="57,52,51"></label>
+        <div class="tj-acciones">
+          <button class="btn btn-chico" id="btnPaisesCargar">Cargar</button>
+          <button class="btn btn-chico btn-primario" style="width:auto;" id="btnPaisesGuardar">Guardar</button>
+        </div>
+        <div class="nota" id="paisesMsg"></div>
+      </div>
+      <div class="tj" style="max-width:460px; margin-top:12px;">
         <h3>Planes y módulos</h3>
         <p class="nota">Edición directa (formato técnico JSON) de la configuración de planes que usa la app.</p>
         <textarea id="planesJson" rows="10" style="width:100%; font-family:monospace; font-size:.8rem; background:var(--panel2); color:var(--texto); border:1px solid var(--borde); border-radius:8px; padding:8px;"></textarea>
