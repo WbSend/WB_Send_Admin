@@ -177,6 +177,110 @@ async function cargarTodo() {
   cargarLicencias();
   cargarErrores();
   cargarInstaladores();
+  cargarSolicitudes();
+}
+
+// ---------- Solicitudes (activación de número nuevo, cambio de número, baja, módulo) ----------
+async function cargarSolicitudes() {
+  cargarSolActivacion();
+  cargarSolNumero();
+  cargarSolBaja();
+  cargarSolModulo();
+}
+async function cargarSolActivacion() {
+  const cont = $('#solActivacionLista'); try {
+    const r = await api('actreq_lista'); const rows = (r.rows || []).filter(x => x.estado !== 'atendida');
+    cont.innerHTML = rows.length ? '' : '<p class="estado-carga">Sin solicitudes pendientes.</p>';
+    rows.forEach(s => {
+      const div = document.createElement('div'); div.className = 'tj';
+      div.innerHTML = `
+        <h3>${s.nombre || s.numero_linea}</h3>
+        <div class="fila"><span>Número</span><b>+${s.numero_linea}</b></div>
+        <div class="fila"><span>Tipo</span><b>${s.tipo || '—'}</b></div>
+        ${s.nota ? `<div class="fila"><span>Nota</span><b>${s.nota}</b></div>` : ''}
+        <div class="fila"><span>Pedida</span><b>${fecha(s.creado_en)}</b></div>
+        <div class="tj-acciones"><button class="btn btn-chico" data-at="${s.id}">Marcar atendida</button></div>`;
+      cont.appendChild(div);
+    });
+    $$('[data-at]', cont).forEach(b => b.onclick = async () => {
+      const ok = await confirmar('Marcar atendida', 'Esto solo quita la solicitud de la lista. Si ya creaste o activaste la licencia de esta empresa con este número, continúa.');
+      if (!ok) return;
+      try { await api('actreq_borrar', { id: b.dataset.at }); toast('Marcada como atendida.'); cargarSolActivacion(); } catch (e) { toast('Error: ' + e.message); }
+    });
+  } catch (e) { cont.innerHTML = '<p class="estado-carga">Error: ' + e.message + '</p>'; }
+}
+async function cargarSolNumero() {
+  const cont = $('#solNumeroLista'); try {
+    const r = await api('numreq_lista'); const rows = (r.rows || []).filter(x => x.estado === 'pendiente' || !x.estado);
+    cont.innerHTML = rows.length ? '' : '<p class="estado-carga">Sin solicitudes pendientes.</p>';
+    rows.forEach(s => {
+      const div = document.createElement('div'); div.className = 'tj';
+      div.innerHTML = `
+        <h3>${s.quien || 'Solicitud'}</h3>
+        <div class="fila"><span>Número actual</span><b>+${s.numero_actual || '—'}</b></div>
+        <div class="fila"><span>Número nuevo</span><b>+${s.numero_nuevo}</b></div>
+        ${s.motivo ? `<div class="fila"><span>Motivo</span><b>${s.motivo}</b></div>` : ''}
+        <div class="fila"><span>Pedida</span><b>${fecha(s.creado_en)}</b></div>
+        <div class="tj-acciones">
+          <button class="btn btn-chico" data-ok="${s.id}">Aprobar</button>
+          <button class="btn btn-chico btn-peligro" data-no="${s.id}">Rechazar</button>
+        </div>`;
+      cont.appendChild(div);
+    });
+    $$('[data-ok]', cont).forEach(b => b.onclick = async () => {
+      try { await api('numreq_res', { id: b.dataset.ok, ok: true }); toast('Número actualizado.'); cargarSolNumero(); cargarLicencias(); } catch (e) { toast('Error: ' + e.message); }
+    });
+    $$('[data-no]', cont).forEach(b => b.onclick = async () => {
+      const ok = await confirmar('Rechazar solicitud', '¿Rechazar este cambio de número?'); if (!ok) return;
+      try { await api('numreq_res', { id: b.dataset.no, ok: false }); toast('Rechazada.'); cargarSolNumero(); } catch (e) { toast('Error: ' + e.message); }
+    });
+  } catch (e) { cont.innerHTML = '<p class="estado-carga">Error: ' + e.message + '</p>'; }
+}
+async function cargarSolBaja() {
+  const cont = $('#solBajaLista'); try {
+    const r = await api('bajareq_lista'); const rows = (r.rows || []).filter(x => x.estado === 'pendiente' || !x.estado);
+    cont.innerHTML = rows.length ? '' : '<p class="estado-carga">Sin solicitudes pendientes.</p>';
+    rows.forEach(s => {
+      const div = document.createElement('div'); div.className = 'tj';
+      div.innerHTML = `
+        <h3>${s.nombre || s.empresa}</h3>
+        <div class="fila"><span>Empresa</span><b>${s.empresa}</b></div>
+        <div class="fila"><span>Quién pide</span><b>${s.quien || '—'}</b></div>
+        ${s.motivo ? `<div class="fila"><span>Motivo</span><b>${s.motivo}</b></div>` : ''}
+        <div class="fila"><span>Vence en</span><b>${s.dias_restantes ?? '—'} días</b></div>
+        <div class="tj-acciones">
+          <button class="btn btn-chico" data-ok="${s.id}">Aprobar</button>
+          <button class="btn btn-chico btn-peligro" data-no="${s.id}">Rechazar</button>
+        </div>`;
+      cont.appendChild(div);
+    });
+    $$('[data-ok]', cont).forEach(b => b.onclick = async () => {
+      const ok = await confirmar('Aprobar baja', 'Esto solo marca la solicitud como aprobada: recuerda suspender o revocar las licencias de la empresa en la pestaña Empresas/Licencias.');
+      if (!ok) return;
+      try { await api('bajareq_resolver', { id: b.dataset.ok, ok: true }); toast('Aprobada.'); cargarSolBaja(); } catch (e) { toast('Error: ' + e.message); }
+    });
+    $$('[data-no]', cont).forEach(b => b.onclick = async () => {
+      try { await api('bajareq_resolver', { id: b.dataset.no, ok: false }); toast('Rechazada.'); cargarSolBaja(); } catch (e) { toast('Error: ' + e.message); }
+    });
+  } catch (e) { cont.innerHTML = '<p class="estado-carga">Error: ' + e.message + '</p>'; }
+}
+async function cargarSolModulo() {
+  const cont = $('#solModuloLista'); try {
+    const r = await api('modreq_lista'); const rows = r.rows || [];
+    cont.innerHTML = rows.length ? '' : '<p class="estado-carga">Sin solicitudes pendientes.</p>';
+    rows.forEach(s => {
+      const div = document.createElement('div'); div.className = 'tj';
+      div.innerHTML = `
+        <h3>${s.etiqueta || s.modulo}</h3>
+        <div class="fila"><span>Quién pide</span><b>${s.quien || '—'}</b></div>
+        <div class="fila"><span>Pedida</span><b>${fecha(s.creado_en)}</b></div>
+        <div class="tj-acciones"><button class="btn btn-chico" data-at="${s.id}">Marcar atendida</button></div>`;
+      cont.appendChild(div);
+    });
+    $$('[data-at]', cont).forEach(b => b.onclick = async () => {
+      try { await api('modreq_borrar', { id: b.dataset.at }); toast('Marcada como atendida.'); cargarSolModulo(); } catch (e) { toast('Error: ' + e.message); }
+    });
+  } catch (e) { cont.innerHTML = '<p class="estado-carga">Error: ' + e.message + '</p>'; }
 }
 
 // ---------- Empresas ----------
@@ -201,11 +305,15 @@ function renderEmpresas() {
       <div class="fila"><span>Ventana</span><b>${e.vent} días</b></div>
       <div class="tj-acciones">
         <button class="btn btn-chico" data-ver="${e.emp}">Ver detalle</button>
+        <button class="btn btn-chico" data-lic="${e.emp}">+ Licencia</button>
+        <button class="btn btn-chico btn-tenue" data-ent="${e.emp}">Mensaje de entrega</button>
         <button class="btn btn-chico btn-peligro" data-borrar="${e.emp}">Suspender empresa</button>
       </div>`;
     cont.appendChild(div);
   });
   $$('[data-ver]', cont).forEach(b => b.onclick = () => verEmpresa(b.dataset.ver));
+  $$('[data-lic]', cont).forEach(b => b.onclick = () => altaLicencia(b.dataset.lic));
+  $$('[data-ent]', cont).forEach(b => b.onclick = () => verEntrega(b.dataset.ent));
   $$('[data-borrar]', cont).forEach(b => b.onclick = async () => {
     const ok = await confirmar('Suspender empresa', `¿Suspender <b>${b.dataset.borrar}</b>? Esto revoca su acceso administrativo.`);
     if (!ok) return;
@@ -213,6 +321,49 @@ function renderEmpresas() {
     catch (e) { toast('Error: ' + e.message); }
   });
 }
+$('#btnEmpNueva').onclick = async () => {
+  const ok = await confirmar('Nueva empresa', `
+    <label>Código de empresa (3-16 letras/números, sin espacios)<input id="fEmpCod" type="text" maxlength="16"></label>
+    <label>Nombre<input id="fEmpNom" type="text" maxlength="120"></label>
+    <label>Límite de asesores<input id="fEmpLim" type="text" value="10"></label>
+    <label>Ventana de actividad (días)<input id="fEmpVent" type="text" value="30"></label>
+    <label>Plan (opcional)<input id="fEmpPlan" type="text" placeholder="basico, pro, plus…"></label>
+    <label>Vencimiento (opcional, AAAA-MM-DD)<input id="fEmpVenc" type="text" placeholder="2027-06-30"></label>
+  `);
+  if (!ok) return;
+  const emp = $('#fEmpCod').value.trim();
+  if (!/^[A-Za-z0-9_-]{3,16}$/.test(emp)) { toast('El código de empresa debe tener 3 a 16 letras, números, - o _.'); return; }
+  const body = { emp, nom: $('#fEmpNom').value.trim() || emp, lim: Number($('#fEmpLim').value) || 10, vent: Number($('#fEmpVent').value) || 30 };
+  const plan = $('#fEmpPlan').value.trim(); if (plan) body.plan = plan;
+  const venc = $('#fEmpVenc').value.trim(); if (venc) body.vencimiento = venc;
+  try { await api('empresa', body); toast('Empresa creada: ' + emp); cargarEmpresas(); } catch (e) { toast('Error: ' + e.message); }
+};
+
+async function altaLicencia(emp) {
+  const ok = await confirmar('Activar licencia para ' + emp, `
+    <label>ID de la licencia (único; usa ADM-… para el administrador)<input id="fLicId" type="text" maxlength="24" placeholder="AS-${emp}-01"></label>
+    <label>Número de WhatsApp (con indicativo, solo dígitos)<input id="fLicP" type="text" placeholder="573001234567"></label>
+    <label>Secreto / clave (déjalo vacío si el asesor activará con clave de empresa)<input id="fLicSec" type="text"></label>
+    <label class="chk"><input id="fLicTrans" type="checkbox"> Activar en modo transición (sin secreto, por unos días)</label>
+    <label>Días de transición (1-30)<input id="fLicDias" type="text" value="7"></label>
+  `);
+  if (!ok) return;
+  const id = $('#fLicId').value.trim(), p = $('#fLicP').value.replace(/\D/g, ''), sec = $('#fLicSec').value.trim(), trans = $('#fLicTrans').checked, dias = Number($('#fLicDias').value) || 7;
+  if (!/^[A-Za-z0-9_-]{2,24}$/.test(id)) { toast('El ID de licencia no es válido (2 a 24 letras, números, - o _).'); return; }
+  const body = { id, emp, p: p || undefined, sec: sec || undefined };
+  if (!sec) { if (!trans) { toast('Sin secreto: marca "modo transición" o pide el secreto al asesor.'); return; } body.transicion = true; body.hasta = Date.now() + Math.min(30, Math.max(1, dias)) * 86400000; }
+  try { const r = await api('reg', body); toast('Licencia activada: ' + id); cargarLicencias(); } catch (e) { toast('Error: ' + e.message); }
+}
+
+async function verEntrega(emp) {
+  try {
+    const lics = (await api('emp_lics', { emp })).licencias || [];
+    if (!lics.length) { await confirmar('Mensaje de entrega — ' + emp, '<p class="estado-carga">Esta empresa aún no tiene licencias.</p>'); return; }
+    const filas = lics.map(l => `<div class="fila"><span>${l.legacy_id} (${l.tipo})</span><b>${l.estado}${l.numero_informado ? ' · +' + l.numero_informado : ''}</b></div>`).join('');
+    await confirmar('Licencias de ' + emp, filas);
+  } catch (e) { toast('Error: ' + e.message); }
+}
+
 async function verEmpresa(emp) {
   try {
     const r = await api('uso_vivo', { emp });

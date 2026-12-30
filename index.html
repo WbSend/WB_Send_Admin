@@ -58,6 +58,7 @@
     <div class="marca"><img src="img/favicon.png" alt="" class="marca-logo">WB_Send <span class="pill">admin</span></div>
     <nav id="tabs" class="tabs">
       <button data-tab="empresas" class="tab activo">Empresas</button>
+      <button data-tab="solicitudes" class="tab">Solicitudes</button>
       <button data-tab="licencias" class="tab">Licencias</button>
       <button data-tab="errores" class="tab">Errores</button>
       <button data-tab="instaladores" class="tab">Instaladores</button>
@@ -75,6 +76,7 @@
       <div class="barra-vista">
         <h2>Empresas</h2>
         <span id="empresasEstado" class="estado-carga"></span>
+        <button class="btn btn-chico btn-primario" id="btnEmpNueva" style="width:auto; margin:0;">+ Nueva empresa</button>
       </div>
       <div id="empresasLista" class="lista-tarjetas"></div>
     </section>
@@ -108,6 +110,18 @@
         <div class="nota" id="repoSubirMsg"></div>
       </div>
       <div id="instaladoresLista" class="lista-tarjetas"></div>
+    </section>
+
+    <section id="vistaSolicitudes" class="vista oculto">
+      <div class="barra-vista"><h2>Solicitudes pendientes</h2></div>
+      <h3 class="subt">Activación de número nuevo</h3>
+      <div id="solActivacionLista" class="lista-tarjetas"></div>
+      <h3 class="subt">Cambio de número</h3>
+      <div id="solNumeroLista" class="lista-tarjetas"></div>
+      <h3 class="subt">Baja</h3>
+      <div id="solBajaLista" class="lista-tarjetas"></div>
+      <h3 class="subt">Módulo adicional</h3>
+      <div id="solModuloLista" class="lista-tarjetas"></div>
     </section>
 
     <section id="vistaSeguridad" class="vista oculto">
