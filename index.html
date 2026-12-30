@@ -62,6 +62,7 @@
       <button data-tab="licencias" class="tab">Licencias</button>
       <button data-tab="errores" class="tab">Errores</button>
       <button data-tab="instaladores" class="tab">Instaladores</button>
+      <button data-tab="mantenimiento" class="tab">Mantenimiento</button>
       <button data-tab="seguridad" class="tab">Seguridad</button>
     </nav>
     <div class="topbar-acciones">
@@ -122,6 +123,29 @@
       <div id="solBajaLista" class="lista-tarjetas"></div>
       <h3 class="subt">Módulo adicional</h3>
       <div id="solModuloLista" class="lista-tarjetas"></div>
+    </section>
+
+    <section id="vistaMantenimiento" class="vista oculto">
+      <div class="barra-vista"><h2>Mantenimiento</h2></div>
+      <div class="tj" style="max-width:460px;">
+        <h3>Licencias duplicadas</h3>
+        <p class="nota">Números activos registrados en más de una licencia a la vez.</p>
+        <div class="tj-acciones">
+          <button class="btn btn-chico" id="btnVerDup">Ver duplicados</button>
+          <button class="btn btn-chico btn-tenue" id="btnLimpiarDup">Limpiar reportes duplicados</button>
+        </div>
+        <div id="dupLista" style="margin-top:10px;"></div>
+      </div>
+      <div class="tj" style="max-width:460px; margin-top:12px;">
+        <h3>Planes y módulos</h3>
+        <p class="nota">Edición directa (formato técnico JSON) de la configuración de planes que usa la app.</p>
+        <textarea id="planesJson" rows="10" style="width:100%; font-family:monospace; font-size:.8rem; background:var(--panel2); color:var(--texto); border:1px solid var(--borde); border-radius:8px; padding:8px;"></textarea>
+        <div class="tj-acciones">
+          <button class="btn btn-chico" id="btnPlanesCargar">Cargar</button>
+          <button class="btn btn-chico btn-primario" style="width:auto;" id="btnPlanesGuardar">Guardar</button>
+        </div>
+        <div class="nota" id="planesMsg"></div>
+      </div>
     </section>
 
     <section id="vistaSeguridad" class="vista oculto">

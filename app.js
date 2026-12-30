@@ -136,6 +136,7 @@ function initTabs() {
   $('#btnRefrescar').onclick = cargarTodo;
   $('#btnSalir').onclick = () => { api('dev_logout').catch(() => {}); Auth.salir(); location.reload(); };
   initTema();
+  initMantenimiento();
   $('#filtroLic').addEventListener('input', renderLicencias);
   $('#btnSegGuardar').onclick = async () => {
     const usuario = $('#segUsuario').value.trim(), clave = $('#segClave').value;
@@ -409,6 +410,7 @@ function renderLicencias() {
           <button class="btn btn-chico" data-sus="${l.id}">Suspender</button>
           <button class="btn btn-chico" data-react="${l.id}">Reactivar</button>
           <button class="btn btn-chico btn-peligro" data-rev="${l.id}">Revocar</button>
+          <button class="btn btn-chico btn-tenue" data-reini="${l.id}">Reiniciar prueba</button>
           ${l.p ? `<button class="btn btn-chico btn-tenue" data-bloq="${l.p}">Bloquear línea</button>` : ''}
         </div>`;
       cont.appendChild(div);
@@ -416,6 +418,11 @@ function renderLicencias() {
   $$('[data-sus]', cont).forEach(b => b.onclick = () => accionLicencia('suspender', b.dataset.sus));
   $$('[data-react]', cont).forEach(b => b.onclick = () => accionLicencia('reactivar', b.dataset.react));
   $$('[data-rev]', cont).forEach(b => b.onclick = () => accionLicencia('revocar', b.dataset.rev, true));
+  $$('[data-reini]', cont).forEach(b => b.onclick = async () => {
+    const ok = await confirmar('Reiniciar prueba', '¿Olvidar el último reporte de esta licencia? Se usa para reiniciar el entorno de pruebas de un asesor.');
+    if (!ok) return;
+    try { await api('reiniciar_prueba', { id: b.dataset.reini }); toast('Prueba reiniciada.'); } catch (e) { toast('Error: ' + e.message); }
+  });
   $$('[data-bloq]', cont).forEach(b => b.onclick = async () => {
     const ok = await confirmar('Bloquear línea', `¿Bloquear la línea <b>+${b.dataset.bloq}</b>? Deja de funcionar aunque se reinstale.`);
     if (!ok) return;
@@ -431,6 +438,36 @@ async function accionLicencia(accion, id, peligroso) {
 }
 
 // ---------- Errores ----------
+// ---------- Mantenimiento ----------
+function initMantenimiento() {
+  $('#btnVerDup').onclick = async () => {
+    const cont = $('#dupLista'); cont.innerHTML = 'Buscando…';
+    try {
+      const r = await api('licencias_dup'); const dup = r.duplicados || [];
+      cont.innerHTML = dup.length ? '' : '<p class="estado-carga">No hay números duplicados.</p>';
+      dup.forEach(d => {
+        const div = document.createElement('div'); div.className = 'tj'; div.style.marginBottom = '8px';
+        div.innerHTML = `<h3>+${d.numero}</h3>` + d.licencias.map(l => `<div class="fila"><span>${l.legacy_id} (${l.tipo})</span><b>${(l.empresas && l.empresas.nombre) || ''}</b></div>`).join('');
+        cont.appendChild(div);
+      });
+    } catch (e) { cont.innerHTML = 'Error: ' + e.message; }
+  };
+  $('#btnLimpiarDup').onclick = async () => {
+    const ok = await confirmar('Limpiar reportes duplicados', '¿Borrar los reportes de conexión repetidos de una misma línea, dejando solo el más reciente?');
+    if (!ok) return;
+    try { const r = await api('limpia_dup'); toast('Listo: ' + r.borrados + ' reportes borrados.'); } catch (e) { toast('Error: ' + e.message); }
+  };
+  $('#btnPlanesCargar').onclick = async () => {
+    try { const r = await api('planes_get'); $('#planesJson').value = JSON.stringify(r.planes ?? {}, null, 2); $('#planesMsg').textContent = ''; }
+    catch (e) { $('#planesMsg').textContent = 'Error: ' + e.message; }
+  };
+  $('#btnPlanesGuardar').onclick = async () => {
+    let planes; try { planes = JSON.parse($('#planesJson').value || '{}'); } catch (e) { $('#planesMsg').textContent = 'El JSON no es válido.'; return; }
+    try { await api('planes_set', { planes }); $('#planesMsg').textContent = '✔ Guardado.'; } catch (e) { $('#planesMsg').textContent = 'Error: ' + e.message; }
+  };
+  $('#btnPlanesCargar').click();
+}
+
 async function cargarErrores() {
   try {
     const r = await api('errores');
