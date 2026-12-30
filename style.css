@@ -13,8 +13,8 @@ body{
 
 .pantalla{min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px;}
 .tarjeta{background:var(--panel); border:1px solid var(--borde); border-radius:16px; padding:28px; width:100%; max-width:380px;}
-.login-box h1{margin:0 0 4px; font-size:1.6rem;}
-.sub{color:var(--tenue); margin:0 0 20px; font-size:.9rem;}
+.login-box h1{margin:0 0 4px; font-size:1.6rem; text-align:center;}
+.sub{color:var(--tenue); margin:0 0 20px; font-size:.9rem; text-align:center;}
 label{display:block; margin-bottom:14px; font-size:.85rem; color:var(--tenue);}
 label.chk{display:flex; align-items:center; gap:8px; font-size:.85rem;}
 label.chk input{width:auto;}
@@ -38,7 +38,9 @@ input[type=password],input[type=text]{
   display:flex; align-items:center; gap:16px; padding:12px 16px; background:var(--panel);
   border-bottom:1px solid var(--borde); position:sticky; top:0; z-index:10; flex-wrap:wrap;
 }
-.marca{font-weight:700; font-size:1.05rem;}
+.marca{font-weight:700; font-size:1.05rem; display:flex; align-items:center; gap:8px;}
+.marca-logo{width:24px; height:24px; border-radius:6px;}
+.login-logo{width:56px; height:56px; border-radius:12px; display:block; margin:0 auto 12px;}
 .pill{background:var(--azul); color:#fff; font-size:.65rem; padding:2px 8px; border-radius:999px; margin-left:6px; font-weight:600;}
 .tabs{display:flex; gap:4px; flex:1; overflow-x:auto;}
 .tab{
