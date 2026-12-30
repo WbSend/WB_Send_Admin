@@ -136,6 +136,7 @@ function initTabs() {
   $('#btnRefrescar').onclick = cargarTodo;
   $('#btnSalir').onclick = () => { api('dev_logout').catch(() => {}); Auth.salir(); location.reload(); };
   initTema();
+  initPlanes();
   initMantenimiento();
   $('#filtroLic').addEventListener('input', renderLicencias);
   $('#btnSegGuardar').onclick = async () => {
@@ -308,6 +309,7 @@ function renderEmpresas() {
         <button class="btn btn-chico" data-ver="${e.emp}">Ver detalle</button>
         <button class="btn btn-chico" data-lic="${e.emp}">+ Licencia</button>
         <button class="btn btn-chico" data-admlin="${e.emp}">Línea del administrador</button>
+        <button class="btn btn-chico" data-plan="${e.emp}">Editar plan</button>
         <button class="btn btn-chico btn-tenue" data-ent="${e.emp}">Mensaje de entrega</button>
         <button class="btn btn-chico btn-peligro" data-borrar="${e.emp}">Suspender empresa</button>
       </div>`;
@@ -316,6 +318,7 @@ function renderEmpresas() {
   $$('[data-ver]', cont).forEach(b => b.onclick = () => verEmpresa(b.dataset.ver));
   $$('[data-lic]', cont).forEach(b => b.onclick = () => altaLicencia(b.dataset.lic));
   $$('[data-admlin]', cont).forEach(b => b.onclick = () => altaLineaAdmin(b.dataset.admlin));
+  $$('[data-plan]', cont).forEach(b => b.onclick = () => editarPlanEmpresa(b.dataset.plan));
   $$('[data-ent]', cont).forEach(b => b.onclick = () => verEntrega(b.dataset.ent));
   $$('[data-borrar]', cont).forEach(b => b.onclick = async () => {
     const ok = await confirmar('Suspender empresa', `¿Suspender <b>${b.dataset.borrar}</b>? Esto revoca su acceso administrativo.`);
@@ -356,6 +359,23 @@ async function altaLicencia(emp) {
   const body = { id, emp, p: p || undefined, sec: sec || undefined };
   if (!sec) { if (!trans) { toast('Sin secreto: marca "modo transición" o pide el secreto al asesor.'); return; } body.transicion = true; body.hasta = Date.now() + Math.min(30, Math.max(1, dias)) * 86400000; }
   try { const r = await api('reg', body); toast('Licencia activada: ' + id); cargarLicencias(); } catch (e) { toast('Error: ' + e.message); }
+}
+
+async function editarPlanEmpresa(emp) {
+  let act; try { act = (await api('emp_lics', { emp })).empresa; } catch (e) { toast('Error: ' + e.message); return; }
+  const pk = Object.keys(PLANES);
+  if (!pk.length) { toast('Primero crea al menos un plan en la pestaña Planes.'); return; }
+  const ok = await confirmar('Editar plan — ' + (act.nombre || emp), `
+    <label>Plan<select id="fPEplan">${pk.map(k => `<option value="${k}" ${act.plan === k ? 'selected' : ''}>${PLANES[k].label || k}</option>`).join('')}</select></label>
+    <label>Cupo (puestos)<input id="fPEcupo" type="text" value="${act.cupo ?? act.limite_asesores ?? ''}"></label>
+    <label>Meses por licencia<input id="fPEmeses" type="text" value="${act.meses_por_licencia ?? ''}"></label>
+    <label>Vencimiento (AAAA-MM-DD)<input id="fPEvenc" type="text" value="${act.vencimiento || ''}"></label>
+  `);
+  if (!ok) return;
+  const plan = $('#fPEplan').value, cupo = $('#fPEcupo').value.trim(), meses = $('#fPEmeses').value.trim(), venc = $('#fPEvenc').value.trim();
+  const body = { emp, plan, plan_etiqueta: PLANES[plan].label || plan, modulos_apagados: PLANES[plan].x || [] };
+  if (cupo) body.cupo = Number(cupo); if (meses) body.meses_por_licencia = Number(meses); if (venc) body.vencimiento = venc;
+  try { await api('empresa', body); toast('Plan actualizado para ' + emp + '.'); cargarEmpresas(); } catch (e) { toast('Error: ' + e.message); }
 }
 
 async function altaLineaAdmin(emp) {
@@ -452,6 +472,75 @@ async function accionLicencia(accion, id, peligroso) {
 }
 
 // ---------- Errores ----------
+// ---------- Planes y módulos ----------
+const MODULOS = [
+  ['camp', 'Enviar'], ['direct', 'Directo'], ['home', 'Resumen'], ['contacts', 'Contactos'], ['states', 'Estados'],
+  ['tags', 'Etiquetas'], ['data', 'Datos del cliente'], ['follow', 'Seguimientos'], ['agenda', 'Agenda y Google Calendario'],
+  ['campaigns', 'Campañas'], ['stats', 'Estadísticas'], ['noreply', 'Sin respuesta'], ['bot', 'Chatbot'], ['ia', 'IA'],
+  ['hist', 'Historial'], ['work', 'Trabajo'], ['quotes', 'Cotizaciones'], ['ship', 'Despachos'], ['salesmod', 'Ventas (ver y gestionar)'],
+  ['sales', 'Ventas (modificar/anular)'], ['cat', 'Catálogo'], ['google', 'Sincronización con Google'], ['cfg', 'Ajustes']
+];
+const MONEDAS = ['USD', 'COP', 'EUR', 'MXN', 'ARS', 'CLP', 'PEN', 'BRL'];
+let PLANES = {}, planEditKey = '';
+async function cargarPlanes() {
+  try { const r = await api('planes_get'); PLANES = r.planes || {}; } catch (e) { toast('Error cargando planes: ' + e.message); PLANES = {}; }
+  renderPlanesTabs();
+}
+function renderPlanesTabs() {
+  const cont = $('#planesTabs'); cont.innerHTML = '';
+  Object.keys(PLANES).forEach(k => {
+    const b = document.createElement('button'); b.className = 'btn-tema' + (k === planEditKey ? ' activo' : ''); b.textContent = PLANES[k].label || k;
+    b.onclick = () => { planEditKey = k; renderPlanEditor(); renderPlanesTabs(); };
+    cont.appendChild(b);
+  });
+}
+function renderPlanEditor() {
+  const ed = $('#planEditor');
+  if (!planEditKey || !PLANES[planEditKey]) { ed.classList.add('oculto'); ed.innerHTML = ''; return; }
+  ed.classList.remove('oculto');
+  const p = PLANES[planEditKey], x = new Set(p.x || []);
+  ed.innerHTML = `
+    <label>Clave interna<input id="pClave" type="text" value="${planEditKey}" disabled></label>
+    <label>Nombre visible<input id="pLabel" type="text" value="${p.label || ''}"></label>
+    <label>Meses por licencia<input id="pMonths" type="text" value="${p.months || 1}"></label>
+    <label>Costo de licencia<div class="row" style="display:flex; gap:6px;">
+      <select id="pMoneda" style="width:90px;">${MONEDAS.map(m => `<option ${((p.moneda || 'USD') === m) ? 'selected' : ''}>${m}</option>`).join('')}</select>
+      <input id="pCosto" type="text" value="${p.costoUSD != null ? p.costoUSD : 0}" style="flex:1;">
+    </div></label>
+    <p class="subt" style="margin-top:12px;">Módulos que incluye</p>
+    <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:4px 10px;">
+      ${MODULOS.map(([mk, ml]) => `<label class="chk" style="margin-bottom:2px;"><input type="checkbox" data-mod="${mk}" ${x.has(mk) ? '' : 'checked'}> ${ml}</label>`).join('')}
+    </div>
+    <div class="tj-acciones" style="margin-top:12px;">
+      <button class="btn btn-chico btn-primario" style="width:auto;" id="btnPlanGuardar">Guardar plan</button>
+      <button class="btn btn-chico btn-peligro" id="btnPlanBorrar">Borrar plan</button>
+    </div>
+    <div class="nota" id="planMsg"></div>`;
+  $('#btnPlanGuardar').onclick = async () => {
+    const offs = $$('[data-mod]', ed).filter(c => !c.checked).map(c => c.dataset.mod);
+    PLANES[planEditKey] = { label: $('#pLabel').value.trim() || planEditKey, months: Number($('#pMonths').value) || 1, moneda: $('#pMoneda').value, costoUSD: Number($('#pCosto').value) || 0, x: offs };
+    try { await api('planes_set', { planes: PLANES }); $('#planMsg').textContent = '✔ Guardado.'; renderPlanesTabs(); } catch (e) { $('#planMsg').textContent = 'Error: ' + e.message; }
+  };
+  $('#btnPlanBorrar').onclick = async () => {
+    const ok = await confirmar('Borrar plan', `¿Borrar el plan <b>${p.label || planEditKey}</b>? Las empresas que ya lo tengan asignado conservan sus módulos actuales hasta que les cambies el plan.`);
+    if (!ok) return;
+    delete PLANES[planEditKey]; planEditKey = '';
+    try { await api('planes_set', { planes: PLANES }); toast('Plan borrado.'); renderPlanesTabs(); renderPlanEditor(); } catch (e) { toast('Error: ' + e.message); }
+  };
+}
+function initPlanes() {
+  $('#btnPlanNuevo').onclick = async () => {
+    const ok = await confirmar('Plan nuevo', '<label>Clave interna (sin espacios, ej. "pro2")<input id="fPlanClave" type="text"></label>');
+    if (!ok) return;
+    const k = $('#fPlanClave').value.trim().replace(/[^a-zA-Z0-9_]/g, '');
+    if (!k) { toast('Escribe una clave válida.'); return; }
+    if (PLANES[k]) { toast('Ya existe un plan con esa clave.'); return; }
+    PLANES[k] = { label: k, months: 1, moneda: 'USD', costoUSD: 0, x: [] };
+    planEditKey = k; renderPlanesTabs(); renderPlanEditor();
+  };
+  cargarPlanes();
+}
+
 // ---------- Mantenimiento ----------
 function initMantenimiento() {
   $('#btnVerDup').onclick = async () => {
@@ -471,16 +560,6 @@ function initMantenimiento() {
     if (!ok) return;
     try { const r = await api('limpia_dup'); toast('Listo: ' + r.borrados + ' reportes borrados.'); } catch (e) { toast('Error: ' + e.message); }
   };
-  $('#btnPlanesCargar').onclick = async () => {
-    try { const r = await api('planes_get'); $('#planesJson').value = JSON.stringify(r.planes ?? {}, null, 2); $('#planesMsg').textContent = ''; }
-    catch (e) { $('#planesMsg').textContent = 'Error: ' + e.message; }
-  };
-  $('#btnPlanesGuardar').onclick = async () => {
-    let planes; try { planes = JSON.parse($('#planesJson').value || '{}'); } catch (e) { $('#planesMsg').textContent = 'El JSON no es válido.'; return; }
-    try { await api('planes_set', { planes }); $('#planesMsg').textContent = '✔ Guardado.'; } catch (e) { $('#planesMsg').textContent = 'Error: ' + e.message; }
-  };
-  $('#btnPlanesCargar').click();
-
   $('#btnClasificar').onclick = async () => {
     const n = $('#clasNum').value.replace(/\D/g, ''); const msg = $('#clasMsg'); if (!n) { msg.textContent = 'Escribe un número.'; return; }
     try { const r = await api('clasificar', { n }); msg.textContent = 'Tipo: ' + r.tipo + (r.cc ? ' · indicativo ' + r.cc : '') + (r.motivo ? ' · ' + r.motivo : ''); }

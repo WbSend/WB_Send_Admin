@@ -22,6 +22,7 @@ body{
   background:var(--fondo); color:var(--texto); min-height:100vh;
 }
 .btn-tema{background:var(--panel2); color:var(--texto); border:1px solid var(--borde); border-radius:8px; padding:7px 12px; font-size:.85rem; cursor:pointer; white-space:nowrap;}
+.btn-tema.activo{background:var(--priS); color:var(--pri); border-color:var(--pri); font-weight:700;}
 .oculto{display:none !important;}
 
 .pantalla{min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px;}
