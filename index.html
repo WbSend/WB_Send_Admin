@@ -6,6 +6,13 @@
 <title>WB_Send · Panel administrador</title>
 <link rel="icon" type="image/png" href="img/favicon.png">
 <link rel="stylesheet" href="style.css">
+<script>
+(function(){
+  var p = localStorage.getItem('wba_tema') || 'auto';
+  var efectivo = p === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'oscuro') : p;
+  document.documentElement.setAttribute('data-tema', efectivo);
+})();
+</script>
 </head>
 <body>
 
@@ -57,6 +64,7 @@
       <button data-tab="seguridad" class="tab">Seguridad</button>
     </nav>
     <div class="topbar-acciones">
+      <button id="btnTema" class="btn-tema" title="Cambiar apariencia">🌙 Oscuro</button>
       <button id="btnRefrescar" class="btn btn-chico">↻ Actualizar</button>
       <button id="btnSalir" class="btn btn-chico btn-tenue">Salir</button>
     </div>

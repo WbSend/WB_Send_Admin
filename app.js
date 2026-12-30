@@ -135,6 +135,7 @@ function initTabs() {
   });
   $('#btnRefrescar').onclick = cargarTodo;
   $('#btnSalir').onclick = () => { api('dev_logout').catch(() => {}); Auth.salir(); location.reload(); };
+  initTema();
   $('#filtroLic').addEventListener('input', renderLicencias);
   $('#btnSegGuardar').onclick = async () => {
     const usuario = $('#segUsuario').value.trim(), clave = $('#segClave').value;
@@ -158,6 +159,18 @@ function initTabs() {
   };
 }
 function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+// ---------- Tema (oscuro / claro / automático, igual que en la extensión) ----------
+function temaEfectivo(p) { return p === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'oscuro') : p; }
+function temaEtiqueta(p) { return p === 'auto' ? '🌓 Automático' : p === 'claro' ? '☀️ Claro' : '🌙 Oscuro'; }
+function initTema() {
+  const btn = $('#btnTema');
+  let pref = localStorage.getItem('wba_tema') || 'auto';
+  const aplicar = () => { document.documentElement.setAttribute('data-tema', temaEfectivo(pref)); btn.textContent = temaEtiqueta(pref); };
+  aplicar();
+  btn.onclick = () => { pref = pref === 'oscuro' ? 'claro' : pref === 'claro' ? 'auto' : 'oscuro'; localStorage.setItem('wba_tema', pref); aplicar(); };
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (pref === 'auto') aplicar(); });
+}
 
 async function cargarTodo() {
   cargarEmpresas();
