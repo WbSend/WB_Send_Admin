@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>WB_Send · Panel administrador</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="login" class="pantalla">
+  <div class="tarjeta login-box">
+    <h1>WB_Send</h1>
+    <p class="sub">Panel administrador (en línea)</p>
+    <label>Clave de desarrollador
+      <input id="inToken" type="password" autocomplete="off" placeholder="Pega aquí tu clave">
+    </label>
+    <label class="chk">
+      <input id="inRemember" type="checkbox"> Recordar en este navegador
+    </label>
+    <button id="btnEntrar" class="btn btn-primario">Entrar</button>
+    <p id="loginErr" class="error oculto"></p>
+    <p class="nota">La clave solo se guarda en este navegador (nunca viaja a GitHub ni se ve en el código). Si marcaste "Recordar", ciérrala desde Ajustes si usas un equipo compartido.</p>
+  </div>
+</div>
+
+<div id="app" class="oculto">
+  <header class="topbar">
+    <div class="marca">WB_Send <span class="pill">admin</span></div>
+    <nav id="tabs" class="tabs">
+      <button data-tab="empresas" class="tab activo">Empresas</button>
+      <button data-tab="licencias" class="tab">Licencias</button>
+      <button data-tab="errores" class="tab">Errores</button>
+      <button data-tab="instaladores" class="tab">Instaladores</button>
+    </nav>
+    <div class="topbar-acciones">
+      <button id="btnRefrescar" class="btn btn-chico">↻ Actualizar</button>
+      <button id="btnSalir" class="btn btn-chico btn-tenue">Salir</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section id="vistaEmpresas" class="vista">
+      <div class="barra-vista">
+        <h2>Empresas</h2>
+        <span id="empresasEstado" class="estado-carga"></span>
+      </div>
+      <div id="empresasLista" class="lista-tarjetas"></div>
+    </section>
+
+    <section id="vistaLicencias" class="vista oculto">
+      <div class="barra-vista">
+        <h2>Licencias</h2>
+        <input id="filtroLic" class="filtro" placeholder="Buscar por número, nombre o empresa…">
+        <span id="licenciasEstado" class="estado-carga"></span>
+      </div>
+      <div id="licenciasLista" class="lista-tarjetas"></div>
+    </section>
+
+    <section id="vistaErrores" class="vista oculto">
+      <div class="barra-vista">
+        <h2>Errores reportados</h2>
+        <button id="btnErrBorrarTodos" class="btn btn-chico btn-peligro">Borrar todos</button>
+      </div>
+      <div id="erroresLista" class="lista-tarjetas"></div>
+    </section>
+
+    <section id="vistaInstaladores" class="vista oculto">
+      <div class="barra-vista">
+        <h2>Instaladores publicados</h2>
+      </div>
+      <div id="instaladoresLista" class="lista-tarjetas"></div>
+    </section>
+  </main>
+
+  <div id="modal" class="modal oculto">
+    <div class="modal-caja">
+      <h3 id="modalTitulo"></h3>
+      <div id="modalCuerpo"></div>
+      <div class="modal-acciones">
+        <button id="modalCancelar" class="btn btn-tenue">Cancelar</button>
+        <button id="modalConfirmar" class="btn btn-primario">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast oculto"></div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

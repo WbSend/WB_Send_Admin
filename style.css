@@ -1,0 +1,79 @@
+:root{
+  --fondo:#0b1220; --panel:#121a2b; --panel2:#17213a; --borde:#223052;
+  --texto:#e8edf7; --tenue:#9fb0cf; --verde:#16a34a; --ambar:#d97706;
+  --rojo:#dc2626; --azul:#2563eb; --morado:#7c3aed;
+  font-size:16px;
+}
+*{box-sizing:border-box;}
+body{
+  margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:var(--fondo); color:var(--texto); min-height:100vh;
+}
+.oculto{display:none !important;}
+
+.pantalla{min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px;}
+.tarjeta{background:var(--panel); border:1px solid var(--borde); border-radius:16px; padding:28px; width:100%; max-width:380px;}
+.login-box h1{margin:0 0 4px; font-size:1.6rem;}
+.sub{color:var(--tenue); margin:0 0 20px; font-size:.9rem;}
+label{display:block; margin-bottom:14px; font-size:.85rem; color:var(--tenue);}
+label.chk{display:flex; align-items:center; gap:8px; font-size:.85rem;}
+label.chk input{width:auto;}
+input[type=password],input[type=text]{
+  width:100%; margin-top:6px; padding:12px; border-radius:10px; border:1px solid var(--borde);
+  background:var(--panel2); color:var(--texto); font-size:1rem;
+}
+.btn{
+  border:none; border-radius:10px; padding:12px 18px; font-size:.95rem; font-weight:600;
+  cursor:pointer; color:#fff;
+}
+.btn-primario{background:var(--azul); width:100%; margin-top:6px;}
+.btn-primario:hover{background:#1d4ed8;}
+.btn-chico{padding:8px 14px; font-size:.85rem;}
+.btn-tenue{background:var(--panel2); color:var(--tenue); border:1px solid var(--borde);}
+.btn-peligro{background:var(--rojo);}
+.error{color:#fca5a5; font-size:.85rem; margin-top:10px;}
+.nota{font-size:.75rem; color:var(--tenue); margin-top:16px; line-height:1.4;}
+
+.topbar{
+  display:flex; align-items:center; gap:16px; padding:12px 16px; background:var(--panel);
+  border-bottom:1px solid var(--borde); position:sticky; top:0; z-index:10; flex-wrap:wrap;
+}
+.marca{font-weight:700; font-size:1.05rem;}
+.pill{background:var(--azul); color:#fff; font-size:.65rem; padding:2px 8px; border-radius:999px; margin-left:6px; font-weight:600;}
+.tabs{display:flex; gap:4px; flex:1; overflow-x:auto;}
+.tab{
+  background:transparent; border:none; color:var(--tenue); padding:8px 14px; border-radius:8px;
+  font-size:.9rem; cursor:pointer; white-space:nowrap;
+}
+.tab.activo{background:var(--panel2); color:var(--texto); font-weight:600;}
+.topbar-acciones{display:flex; gap:8px;}
+
+main{padding:16px; max-width:1100px; margin:0 auto;}
+.barra-vista{display:flex; align-items:center; gap:12px; margin-bottom:14px; flex-wrap:wrap;}
+.barra-vista h2{margin:0; font-size:1.1rem;}
+.estado-carga{color:var(--tenue); font-size:.8rem;}
+.filtro{flex:1; min-width:180px; padding:10px 12px; border-radius:8px; border:1px solid var(--borde); background:var(--panel2); color:var(--texto);}
+
+.lista-tarjetas{display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:12px;}
+.tj{background:var(--panel); border:1px solid var(--borde); border-radius:14px; padding:14px;}
+.tj h3{margin:0 0 6px; font-size:1rem;}
+.tj .fila{display:flex; justify-content:space-between; font-size:.82rem; color:var(--tenue); margin:3px 0;}
+.tj .fila b{color:var(--texto); font-weight:500;}
+.badge{display:inline-block; padding:2px 10px; border-radius:999px; font-size:.72rem; font-weight:600;}
+.badge-activa{background:#064e2a; color:#4ade80;}
+.badge-suspendida{background:#4a2a06; color:#fbbf24;}
+.badge-revocada,.badge-bloqueada{background:#4a0e0e; color:#f87171;}
+.tj-acciones{display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;}
+
+.modal{position:fixed; inset:0; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; z-index:50; padding:16px;}
+.modal-caja{background:var(--panel); border:1px solid var(--borde); border-radius:14px; padding:20px; max-width:420px; width:100%;}
+.modal-caja h3{margin-top:0;}
+.modal-acciones{display:flex; justify-content:flex-end; gap:8px; margin-top:16px;}
+
+.toast{position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--panel2); border:1px solid var(--borde); padding:10px 18px; border-radius:10px; font-size:.85rem; z-index:60;}
+
+@media (max-width:640px){
+  .topbar{flex-direction:row;}
+  main{padding:10px;}
+  .lista-tarjetas{grid-template-columns:1fr;}
+}
