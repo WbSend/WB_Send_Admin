@@ -76,22 +76,46 @@ function initLogin() {
   const tokGuardado = Auth.cargar();
   if (tokGuardado) { mostrarApp(); return; }
   $('#login').classList.remove('oculto');
+
+  $('#linkClaveMaestra').onclick = (e) => { e.preventDefault(); $('#loginUsuario').classList.add('oculto'); $('#loginMaestra').classList.remove('oculto'); };
+  $('#linkUsuario').onclick = (e) => { e.preventDefault(); $('#loginMaestra').classList.add('oculto'); $('#loginUsuario').classList.remove('oculto'); };
+
+  // Usuario + contraseña (el modo normal, una vez configurado en la pestaña Seguridad).
   $('#btnEntrar').onclick = async () => {
-    const tok = $('#inToken').value.trim();
+    const usuario = $('#inUsuario').value.trim(), clave = $('#inClave').value;
     const recordar = $('#inRemember').checked;
+    if (!usuario || !clave) return;
+    $('#loginErr').classList.add('oculto');
+    try {
+      const r = await fetch(CONTROL_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ a: 'dev_login', usuario, clave }) });
+      const data = await r.json().catch(() => null);
+      if (!data || data.ok === false) throw new Error((data && data.error === 'usuario_o_clave') ? 'Usuario o contraseña incorrectos.' : ((data && data.error) || ('HTTP ' + r.status)));
+      Auth.guardar(data.token, recordar);
+      mostrarApp();
+    } catch (e) {
+      $('#loginErr').textContent = 'No se pudo entrar: ' + e.message;
+      $('#loginErr').classList.remove('oculto');
+    }
+  };
+  $('#inClave').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnEntrar').click(); });
+
+  // Clave maestra (solo para la primera vez, o para crear/cambiar el usuario en Seguridad).
+  $('#btnEntrarMaestra').onclick = async () => {
+    const tok = $('#inToken').value.trim();
+    const recordar = $('#inRemember2').checked;
     if (!tok) return;
     Auth.guardar(tok, recordar);
-    $('#loginErr').classList.add('oculto');
+    $('#loginErrMaestra').classList.add('oculto');
     try {
       await api('ping');
       mostrarApp();
     } catch (e) {
       Auth.salir();
-      $('#loginErr').textContent = 'No se pudo entrar: ' + e.message;
-      $('#loginErr').classList.remove('oculto');
+      $('#loginErrMaestra').textContent = 'No se pudo entrar: ' + e.message;
+      $('#loginErrMaestra').classList.remove('oculto');
     }
   };
-  $('#inToken').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnEntrar').click(); });
+  $('#inToken').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnEntrarMaestra').click(); });
 }
 
 function mostrarApp() {
@@ -110,8 +134,21 @@ function initTabs() {
     $('#vista' + cap(btn.dataset.tab)).classList.remove('oculto');
   });
   $('#btnRefrescar').onclick = cargarTodo;
-  $('#btnSalir').onclick = () => { Auth.salir(); location.reload(); };
+  $('#btnSalir').onclick = () => { api('dev_logout').catch(() => {}); Auth.salir(); location.reload(); };
   $('#filtroLic').addEventListener('input', renderLicencias);
+  $('#btnSegGuardar').onclick = async () => {
+    const usuario = $('#segUsuario').value.trim(), clave = $('#segClave').value;
+    $('#segMsg').textContent = '';
+    if (!usuario || clave.length < 10) { $('#segMsg').textContent = 'La contraseña debe tener al menos 10 caracteres.'; return; }
+    try {
+      await api('dev_set_login', { usuario, clave });
+      $('#segMsg').textContent = 'Listo. Desde ahora entra con usuario "' + usuario + '" y esa contraseña (ya no con la clave maestra).';
+    } catch (e) {
+      $('#segMsg').textContent = e.message === 'clave_incorrecta'
+        ? 'Esto solo funciona si entraste con la clave maestra (no con usuario/contraseña). Cierra sesión y vuelve a entrar con "clave maestra".'
+        : 'Error: ' + e.message;
+    }
+  };
   $('#btnErrBorrarTodos').onclick = async () => {
     const ok = await confirmar('Borrar todos los errores', '¿Seguro? Esto limpia el historial de errores reportados.');
     if (!ok) return;

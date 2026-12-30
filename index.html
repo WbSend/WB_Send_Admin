@@ -12,15 +12,35 @@
   <div class="tarjeta login-box">
     <h1>WB_Send</h1>
     <p class="sub">Panel administrador (en línea)</p>
-    <label>Clave de desarrollador
-      <input id="inToken" type="password" autocomplete="off" placeholder="Pega aquí tu clave">
-    </label>
-    <label class="chk">
-      <input id="inRemember" type="checkbox"> Recordar en este navegador
-    </label>
-    <button id="btnEntrar" class="btn btn-primario">Entrar</button>
-    <p id="loginErr" class="error oculto"></p>
-    <p class="nota">La clave solo se guarda en este navegador (nunca viaja a GitHub ni se ve en el código). Si marcaste "Recordar", ciérrala desde Ajustes si usas un equipo compartido.</p>
+
+    <div id="loginUsuario">
+      <label>Usuario
+        <input id="inUsuario" type="text" autocomplete="username" placeholder="admin">
+      </label>
+      <label>Contraseña
+        <input id="inClave" type="password" autocomplete="current-password" placeholder="Tu contraseña">
+      </label>
+      <label class="chk">
+        <input id="inRemember" type="checkbox"> Recordar en este navegador
+      </label>
+      <button id="btnEntrar" class="btn btn-primario">Entrar</button>
+      <p id="loginErr" class="error oculto"></p>
+      <p class="nota"><a href="#" id="linkClaveMaestra">¿Primera vez? Entrar con la clave maestra</a></p>
+    </div>
+
+    <div id="loginMaestra" class="oculto">
+      <label>Clave de desarrollador (clave maestra)
+        <input id="inToken" type="password" autocomplete="off" placeholder="Pega aquí tu clave">
+      </label>
+      <label class="chk">
+        <input id="inRemember2" type="checkbox"> Recordar en este navegador
+      </label>
+      <button id="btnEntrarMaestra" class="btn btn-primario">Entrar con clave maestra</button>
+      <p id="loginErrMaestra" class="error oculto"></p>
+      <p class="nota"><a href="#" id="linkUsuario">Volver a usuario y contraseña</a></p>
+    </div>
+
+    <p class="nota">Nada de esto viaja a GitHub ni se ve en el código: solo queda en este navegador. Si marcaste "Recordar", cierra sesión desde el panel si usas un equipo compartido.</p>
   </div>
 </div>
 
@@ -32,6 +52,7 @@
       <button data-tab="licencias" class="tab">Licencias</button>
       <button data-tab="errores" class="tab">Errores</button>
       <button data-tab="instaladores" class="tab">Instaladores</button>
+      <button data-tab="seguridad" class="tab">Seguridad</button>
     </nav>
     <div class="topbar-acciones">
       <button id="btnRefrescar" class="btn btn-chico">↻ Actualizar</button>
@@ -70,6 +91,24 @@
         <h2>Instaladores publicados</h2>
       </div>
       <div id="instaladoresLista" class="lista-tarjetas"></div>
+    </section>
+
+    <section id="vistaSeguridad" class="vista oculto">
+      <div class="barra-vista">
+        <h2>Seguridad — tu acceso al Dashboard</h2>
+      </div>
+      <div class="tj" style="max-width:480px">
+        <h3>Crear o cambiar tu usuario y contraseña</h3>
+        <p class="nota">Esto solo funciona si ahora mismo entraste con la <b>clave maestra</b> (no con usuario/contraseña). La próxima vez podrás entrar solo con lo que pongas aquí, sin usar la clave maestra.</p>
+        <label>Usuario
+          <input id="segUsuario" type="text" autocomplete="off" value="admin">
+        </label>
+        <label>Contraseña nueva
+          <input id="segClave" type="text" autocomplete="off">
+        </label>
+        <button id="btnSegGuardar" class="btn btn-primario">Crear / actualizar usuario</button>
+        <p id="segMsg" class="nota"></p>
+      </div>
     </section>
   </main>
 
