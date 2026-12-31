@@ -14,7 +14,7 @@
 <meta name="color-scheme" content="light dark">
 <title>WB_Send · Panel administrador</title>
 <link rel="icon" type="image/png" href="img/favicon.png">
-<link rel="stylesheet" href="style.css?v=463">
+<link rel="stylesheet" href="style.css?v=464">
 <script>
 (function(){
   var p = localStorage.getItem('wba_tema') || 'auto';
@@ -112,6 +112,7 @@
     <section id="vistaLicenciasFree" class="vista oculto">
       <div class="barra-vista">
         <h2>Licencias Free</h2>
+        <input id="filtroLicFree" class="filtro" placeholder="Buscar por número o nombre…">
         <span id="licenciasFreeEstado" class="estado-carga"></span>
       </div>
       <p class="sm mut" style="margin:0 0 10px">Números que se conectaron sin ninguna licencia creada (versión gratuita). Nunca se mezclan con las empresas o licencias de pago. En cuanto a un número se le crea una licencia real, desaparece de aquí solo.</p>
@@ -267,6 +268,6 @@
   <div id="toast" class="toast oculto"></div>
 </div>
 
-<script src="app.js?v=463"></script>
+<script src="app.js?v=464"></script>
 </body>
 </html>

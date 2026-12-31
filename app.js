@@ -195,6 +195,7 @@ function initTabs() {
   initPlanes();
   initMantenimiento();
   $('#filtroLic').addEventListener('input', renderLicencias);
+  if ($('#filtroLicFree')) $('#filtroLicFree').addEventListener('input', renderLicenciasFree);
   $('#btnSegGuardar').onclick = async () => {
     const usuario = $('#segUsuario').value.trim(), clave = $('#segClave').value;
     $('#segMsg').textContent = '';
@@ -241,11 +242,19 @@ async function cargarTodo() {
 }
 
 // ---------- Licencias Free (números conectados sin ninguna licencia creada) ----------
+let LICENCIAS_FREE = [];
 async function cargarLicenciasFree() {
   try {
     const r = await api('list_free');
-    const rows = r.rows || [];
-    $('#licenciasFreeEstado').textContent = rows.length + (rows.length === 1 ? ' número' : ' números') + ' en versión gratuita';
+    LICENCIAS_FREE = r.rows || [];
+    $('#licenciasFreeEstado').textContent = LICENCIAS_FREE.length + (LICENCIAS_FREE.length === 1 ? ' número' : ' números') + ' en versión gratuita';
+    renderLicenciasFree();
+  } catch (e) { $('#licenciasFreeEstado').textContent = 'Error: ' + e.message; }
+}
+function renderLicenciasFree() {
+  const filtro = $('#filtroLicFree') ? ($('#filtroLicFree').value || '') : '';
+  const rows = LICENCIAS_FREE.filter(l => coincide(filtro, [l.p, l.n]));
+  {
     const cont = $('#licenciasFreeLista'); cont.innerHTML = '';
     rows.forEach(l => {
       const div = document.createElement('div'); div.className = 'tj';
@@ -258,8 +267,8 @@ async function cargarLicenciasFree() {
         <div class="fila"><span>Veces visto</span><b>${l.c || 1}</b></div>`;
       cont.appendChild(div);
     });
-    if (!rows.length) cont.innerHTML = '<p class="sm mut">No hay números en versión gratuita por ahora.</p>';
-  } catch (e) { $('#licenciasFreeEstado').textContent = 'Error: ' + e.message; }
+    if (!rows.length) cont.innerHTML = '<p class="sm mut">' + (filtro ? 'Ningún número coincide con la búsqueda.' : 'No hay números en versión gratuita por ahora.') + '</p>';
+  }
 }
 
 // ---------- Solicitudes (activación de número nuevo, cambio de número, baja, módulo) ----------
@@ -428,23 +437,41 @@ function renderEmpresas() {
     } catch (e) { toast('Error: ' + e.message); }
   });
 }
+// 5.99.464 · fecha AAAA-MM-DD sumando N meses a hoy (para calcular el vencimiento sugerido al elegir un plan)
+function fechaMasMeses(n) {
+  const d = new Date(); d.setMonth(d.getMonth() + (Number(n) || 0));
+  return d.toISOString().slice(0, 10);
+}
 $('#btnEmpNueva').onclick = async () => {
+  const pk = clavesPlanesOrdenadas().filter(k => PLANES[k].activo !== false);
+  const opcionesPlan = `<option value="">— Sin plan (lo asignas después) —</option>` + pk.map(k => `<option value="${k}">${PLANES[k].label || k}</option>`).join('');
   const ok = await confirmar('Nueva empresa', `
     <label>Código de empresa (3-16 letras/números, sin espacios)<input id="fEmpCod" type="text" maxlength="16"></label>
+    <p class="sm mut" style="margin:-6px 0 6px">Identificador único e interno de la empresa (no lo ve el cliente); une sus licencias, su clave y su certificado.</p>
     <label>Nombre<input id="fEmpNom" type="text" maxlength="120"></label>
-    <label>Límite de asesores<input id="fEmpLim" type="text" value="10"></label>
+    <label>Límite de asesores (cupo: cuántas licencias puede repartir esta empresa)<input id="fEmpLim" type="text" value="10"></label>
     <label>Ventana de actividad (días)<input id="fEmpVent" type="text" value="30"></label>
-    <label>Plan (opcional)<input id="fEmpPlan" type="text" placeholder="basico, pro, plus…"></label>
-    <label>Vencimiento (opcional, AAAA-MM-DD)<input id="fEmpVenc" type="text" placeholder="2027-06-30"></label>
+    <p class="sm mut" style="margin:-6px 0 6px">No es la duración del contrato: es cuántos días sin reportarse debe pasar una línea para contarla como inactiva y liberar su puesto.</p>
+    <label>Plan<select id="fEmpPlan">${opcionesPlan}</select></label>
+    <label>Vencimiento (AAAA-MM-DD)<input id="fEmpVenc" type="text" placeholder="2027-06-30"></label>
+    <p class="sm mut" style="margin:-6px 0 0">Al elegir un plan se calcula solo (hoy + los meses que dura ese plan); puedes ajustarlo a mano.</p>
   `);
   if (!ok) return;
   const emp = $('#fEmpCod').value.trim();
   if (!/^[A-Za-z0-9_-]{3,16}$/.test(emp)) { toast('El código de empresa debe tener 3 a 16 letras, números, - o _.'); return; }
   const body = { emp, nom: $('#fEmpNom').value.trim() || emp, lim: Number($('#fEmpLim').value) || 10, vent: Number($('#fEmpVent').value) || 30 };
-  const plan = $('#fEmpPlan').value.trim(); if (plan) body.plan = plan;
+  const plan = $('#fEmpPlan').value;
+  if (plan) { body.plan = plan; body.plan_etiqueta = PLANES[plan].label || plan; body.modulos_apagados = PLANES[plan].x || []; body.meses_por_licencia = PLANES[plan].months || 1; }
   const venc = $('#fEmpVenc').value.trim(); if (venc) body.vencimiento = venc;
   try { await api('empresa', body); toast('Empresa creada: ' + emp); cargarEmpresas(); } catch (e) { toast('Error: ' + e.message); }
 };
+document.addEventListener('change', (ev) => {
+  // 5.99.464 · al elegir el plan en «Nueva empresa», calcula el vencimiento sugerido si el campo está vacío
+  if (ev.target && ev.target.id === 'fEmpPlan') {
+    const venc = $('#fEmpVenc'); const plan = ev.target.value;
+    if (venc && !venc.value.trim() && plan && PLANES[plan]) venc.value = fechaMasMeses(PLANES[plan].months || 1);
+  }
+});
 
 async function altaLicencia(emp) {
   const ok = await confirmar('Activar licencia para ' + emp, `
@@ -505,6 +532,18 @@ async function verEvaluaciones(emp) {
   } catch (e) { toast('Error: ' + e.message); }
 }
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+// 5.99.464 · normaliza texto (sin tildes/mayúsculas) y deja solo dígitos, para que los buscadores de
+// Licencias / Licencias Free encuentren un número aunque lo escriban con +, espacios o sin el indicativo.
+function normTxt(s) { return String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+function soloDig(s) { return String(s ?? '').replace(/\D/g, ''); }
+function coincide(filtro, campos) {
+  if (!filtro) return true;
+  const fTxt = normTxt(filtro), fNum = soloDig(filtro);
+  const txt = normTxt(campos.join(' '));
+  if (txt.includes(fTxt)) return true;
+  if (fNum.length >= 4) { const num = soloDig(campos.join(' ')); if (num.includes(fNum)) return true; }
+  return false;
+}
 
 async function altaLineaAdmin(emp) {
   const ok = await confirmar('Línea del administrador — ' + emp, `
@@ -555,9 +594,9 @@ async function cargarLicencias() {
   } catch (e) { $('#licenciasEstado').textContent = 'Error: ' + e.message; }
 }
 function renderLicencias() {
-  const filtro = ($('#filtroLic').value || '').toLowerCase();
+  const filtro = $('#filtroLic').value || '';
   const cont = $('#licenciasLista'); cont.innerHTML = '';
-  LICENCIAS.filter(l => !filtro || (l.id + l.p + l.n + (l.emp || '')).toLowerCase().includes(filtro))
+  LICENCIAS.filter(l => coincide(filtro, [l.id, l.p, l.n, l.emp || '']))
     .forEach(l => {
       const conexionReciente = (Date.now() - (l.last || 0)) < 2 * 864e5;
       const estadoAdm = l.estado || 'activa';   // 5.99.459 · ahora el servidor sí manda el estado administrativo real (antes solo se adivinaba por la última conexión)
