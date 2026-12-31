@@ -127,6 +127,8 @@ main{padding:22px 18px 48px; max-width:1180px; margin:0 auto;}
 .fila-subida{display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end;}
 .fila-subida label{margin:0;}
 .tj{background:var(--panel); border:1px solid var(--borde); border-radius:13px; padding:13px 14px; box-shadow:var(--sombra-chica); transition:box-shadow .15s, border-color .15s; min-width:0;}
+.tj-baja{opacity:.55;}
+.tj-baja h3{text-decoration:line-through; text-decoration-color:var(--rojo);}
 .tj:hover{box-shadow:var(--sombra); border-color:color-mix(in srgb, var(--pri) 20%, var(--borde));}
 .tj h3{margin:0 0 7px; font-size:.94rem; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
 .fila{display:flex; justify-content:space-between; align-items:baseline; gap:10px; font-size:.78rem; color:var(--tenue); margin:3px 0;}

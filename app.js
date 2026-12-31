@@ -344,9 +344,10 @@ async function cargarEmpresas() {
 function renderEmpresas() {
   const cont = $('#empresasLista'); cont.innerHTML = '';
   EMPRESAS.forEach(e => {
-    const div = document.createElement('div'); div.className = 'tj';
+    const baja = e.estado && e.estado !== 'activa';
+    const div = document.createElement('div'); div.className = 'tj' + (baja ? ' tj-baja' : '');
     div.innerHTML = `
-      <h3>${e.nombre || e.emp}</h3>
+      <h3>${e.nombre || e.emp} ${baja ? '<span class="badge badge-revocada">dada de baja</span>' : ''}</h3>
       <div class="fila"><span>Código</span><b>${e.emp}</b></div>
       <div class="fila"><span>Asesores activos</span><b>${e.activas} / ${e.lim}</b> ${e.sobreLimite ? '<span class="badge badge-suspendida">sobre cupo</span>' : ''}</div>
       <div class="fila"><span>Ventana</span><b>${e.vent} días</b></div>
@@ -358,7 +359,7 @@ function renderEmpresas() {
         <button class="btn btn-chico btn-tenue" data-iagcemp="${e.emp}">IA / Google (empresa)</button>
         <button class="btn btn-chico btn-tenue" data-eval="${e.emp}">Evaluaciones</button>
         <button class="btn btn-chico btn-tenue" data-ent="${e.emp}">Mensaje de entrega</button>
-        <button class="btn btn-chico btn-peligro" data-borrar="${e.emp}">Suspender empresa</button>
+        <button class="btn btn-chico btn-peligro" data-borrar="${e.emp}" title="Baja total: revoca certificado y licencias (liberando sus puestos), y permite dejar días de prueba gratuita para sus usuarios.">${baja ? 'Ya dada de baja' : 'Eliminar empresa'}</button>
       </div>`;
     cont.appendChild(div);
   });
@@ -375,9 +376,13 @@ function renderEmpresas() {
   $$('[data-eval]', cont).forEach(b => b.onclick = () => verEvaluaciones(b.dataset.eval));
   $$('[data-ent]', cont).forEach(b => b.onclick = () => verEntrega(b.dataset.ent));
   $$('[data-borrar]', cont).forEach(b => b.onclick = async () => {
-    const ok = await confirmar('Suspender empresa', `¿Suspender <b>${b.dataset.borrar}</b>? Esto revoca su acceso administrativo.`);
+    if (b.textContent.trim() === 'Ya dada de baja') { toast('Esta empresa ya está dada de baja.'); return; }
+    const ok = await confirmar('Eliminar empresa', `
+      <p>Vas a dar de baja total <b>${esc(b.dataset.borrar)}</b>: se revoca su certificado y sus licencias quedan sin efecto (liberando sus puestos). No se puede deshacer desde aquí.</p>
+      <label>Días de prueba gratuita que se les deja a sus usuarios (0 = ninguno)<input id="fBorrarDias" type="text" value="0"></label>`);
     if (!ok) return;
-    try { await api('emp_borrar', { emp: b.dataset.borrar }); toast('Empresa suspendida.'); cargarEmpresas(); }
+    const dias = Math.max(0, Math.min(365, parseInt($('#fBorrarDias') ? $('#fBorrarDias').value : 0, 10) || 0));
+    try { await api('emp_borrar', { emp: b.dataset.borrar, dias }); toast('Empresa dada de baja' + (dias ? ' (' + dias + ' días de prueba para sus usuarios)' : '') + '.'); cargarEmpresas(); }
     catch (e) { toast('Error: ' + e.message); }
   });
 }
@@ -512,15 +517,18 @@ function renderLicencias() {
   const cont = $('#licenciasLista'); cont.innerHTML = '';
   LICENCIAS.filter(l => !filtro || (l.id + l.p + l.n + (l.emp || '')).toLowerCase().includes(filtro))
     .forEach(l => {
-      const activa = (Date.now() - (l.last || 0)) < 2 * 864e5;
-      const div = document.createElement('div'); div.className = 'tj';
+      const conexionReciente = (Date.now() - (l.last || 0)) < 2 * 864e5;
+      const estadoAdm = l.estado || 'activa';   // 5.99.459 · ahora el servidor sí manda el estado administrativo real (antes solo se adivinaba por la última conexión)
+      const baja = estadoAdm !== 'activa';
+      const div = document.createElement('div'); div.className = 'tj' + (baja ? ' tj-baja' : '');
       div.innerHTML = `
         <h3>${l.n || l.id}</h3>
         <div class="fila"><span>Número</span><b>${l.p ? '+' + l.p : '—'}</b></div>
         <div class="fila"><span>Empresa</span><b>${l.emp || '—'}</b></div>
         <div class="fila"><span>Versión</span><b>${l.v || '—'}</b></div>
-        <div class="fila"><span>Última conexión</span><b>${fecha(l.last)}</b></div>
-        <div class="fila"><span>Estado</span>${activa ? '<span class="badge badge-activa">activa</span>' : '<span class="badge badge-suspendida">sin conexión reciente</span>'}</div>
+        <div class="fila"><span>Última conexión</span><b>${l.last ? fecha(l.last) : 'todavía sin reportar'}</b></div>
+        <div class="fila"><span>Estado administrativo</span><span class="badge ${baja ? 'badge-revocada' : 'badge-activa'}">${estadoAdm}</span></div>
+        <div class="fila"><span>Conexión</span>${conexionReciente ? '<span class="badge badge-activa">reciente</span>' : '<span class="badge badge-suspendida">sin conexión reciente</span>'}</div>
         <div class="tj-acciones">
           <button class="btn btn-chico" data-sus="${l.id}" title="Pausa la licencia: dentro de pocos minutos deja de funcionar en el equipo del asesor, pero el puesto contratado sigue reservado para él. Se revierte con «Reactivar».">Suspender</button>
           <button class="btn btn-chico" data-react="${l.id}" title="Deshace una Suspensión o una Revocación: la licencia vuelve a funcionar con el mismo asesor.">Reactivar</button>
@@ -545,12 +553,14 @@ function renderLicencias() {
   $$('[data-react]', cont).forEach(b => b.onclick = () => accionLicencia('reactivar', b.dataset.react));
   $$('[data-rev]', cont).forEach(b => b.onclick = () => accionLicencia('revocar', b.dataset.rev, true));
   $$('[data-elim]', cont).forEach(b => b.onclick = async () => {
-    const ok = await confirmar('Eliminar licencia (baja total)', `Vas a dar de baja total la licencia <b>${b.dataset.elim}</b>: se revoca el acceso y se borra su secreto. El asesor NO podrá reconectarse solo; necesitará una activación nueva. ¿Continuar?`);
+    const ok = await confirmar('Eliminar licencia (baja total)', `
+      <p>Vas a dar de baja total la licencia <b>${esc(b.dataset.elim)}</b>: se revoca el acceso, se libera su puesto y se borra su secreto. El asesor NO podrá reconectarse solo; necesitará una activación nueva.</p>
+      <label>Días de prueba gratuita que se le dejan (0 = ninguno; si no le dejas días, queda bloqueado para volver a usar la prueba gratuita)<input id="fElimDias" type="text" value="0"></label>`);
     if (!ok) return;
+    const dias = Math.max(0, Math.min(365, parseInt($('#fElimDias') ? $('#fElimDias').value : 0, 10) || 0));
     try {
-      await api('revocar', { id: b.dataset.elim });
-      await api('unreg', { id: b.dataset.elim });
-      toast('Licencia dada de baja por completo.'); cargarLicencias();
+      await api('lic_borrar', { id: b.dataset.elim, dias });
+      toast('Licencia dada de baja por completo' + (dias ? ' (' + dias + ' días de prueba)' : '') + '.'); cargarLicencias();
     } catch (e) { toast('Error: ' + e.message); }
   });
   $$('[data-reini]', cont).forEach(b => b.onclick = async () => {
