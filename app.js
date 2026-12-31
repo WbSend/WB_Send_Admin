@@ -476,6 +476,7 @@ function renderLicencias() {
           ${l.p ? `<button class="btn btn-chico btn-tenue" data-bloq="${l.p}">Bloquear línea</button>` : ''}
           ${l.p ? `<button class="btn btn-chico btn-tenue" data-desbloq="${l.p}">Desbloquear línea</button>` : ''}
           ${l.p ? `<button class="btn btn-chico btn-tenue" data-libera="${l.p}">Liberar puesto</button>` : ''}
+          <button class="btn btn-chico btn-tenue" data-entrega="${l.id}">Estado de entrega</button>
         </div>`;
       cont.appendChild(div);
     });
@@ -506,6 +507,18 @@ function renderLicencias() {
     const ok = await confirmar('Liberar puesto', `¿Liberar el puesto de la línea <b>+${b.dataset.libera}</b>? No bloquea la instalación, solo libera el cupo para dárselo a otra línea.`);
     if (!ok) return;
     try { await api('libera', { l: b.dataset.libera }); toast('Puesto liberado.'); } catch (e) { toast('Error: ' + e.message); }
+  });
+  $$('[data-entrega]', cont).forEach(b => b.onclick = async () => {
+    try {
+      const r = await api('entrega', { id: b.dataset.entrega });
+      const i = r.informadoPorInstalacion;
+      await confirmar('Estado de entrega', `
+        <div class="fila"><span>Estado administrativo</span><b>${r.estadoAdministrativo}</b></div>
+        <div class="fila"><span>Código publicado</span><b>${r.codigoPublicado ? (r.codigoPublicado.lock ? 'bloqueo' : 'desbloqueo') + ' · ' + fecha(r.codigoPublicado.t) : '—'}</b></div>
+        <div class="fila"><span>Último bloqueo publicado</span><b>${r.ultimoBloqueoPublicado ? fecha(r.ultimoBloqueoPublicado) : '—'}</b></div>
+        <div class="fila"><span>Informado por la instalación</span><b>${i ? i.nivel + ' · hace ' + Math.round(i.edad_ms / 60000) + ' min' : 'sin reportes'}</b></div>
+      `);
+    } catch (e) { toast('Error: ' + e.message); }
   });
 }
 async function accionLicencia(accion, id, peligroso) {
