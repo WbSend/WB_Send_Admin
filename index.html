@@ -3,9 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<!-- 5.99.452 · GitHub Pages sirve este archivo con cache-control: max-age=600 (10 min) y no se puede
+     cambiar ese encabezado desde aquí; estas etiquetas le piden al navegador que no guarde una copia
+     vieja, para que cada despliegue se vea de inmediato en todos los equipos. -->
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>WB_Send · Panel administrador</title>
 <link rel="icon" type="image/png" href="img/favicon.png">
-<link rel="stylesheet" href="style.css?v=453">
+<link rel="stylesheet" href="style.css?v=454">
 <script>
 (function(){
   var p = localStorage.getItem('wba_tema') || 'auto';
@@ -239,6 +245,6 @@
   <div id="toast" class="toast oculto"></div>
 </div>
 
-<script src="app.js?v=453"></script>
+<script src="app.js?v=454"></script>
 </body>
 </html>
