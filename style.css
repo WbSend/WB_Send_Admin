@@ -1,5 +1,9 @@
 /* Paleta igual a la que usa WB_Send (misma extensión: modo oscuro y modo claro, --bg/--card/--ink/--mut/--line/--pri/--warn/--err). */
 :root,:root[data-tema="oscuro"]{
+  /* 5.99.457 · color-scheme explícito: le dice al navegador/teléfono cuál apariencia está
+     activa AHORA MISMO, para que no "oscurezca" la página por su cuenta cuando el modo nocturno
+     del dispositivo está prendido y aquí se eligió "Claro" manualmente. */
+  color-scheme:dark;
   --fondo:#0b1116; --fondo2:#0e161c; --panel:#161f27; --panel2:#1c2730; --borde:#2a3942;
   --texto:#edf2f5; --tenue:#8ea0ab;
   --pri:#22caa0; --pri2:#18a883; --priS:#11352c;
@@ -11,6 +15,7 @@
   font-size:16px;
 }
 :root[data-tema="claro"]{
+  color-scheme:light;
   --fondo:#eef1f4; --fondo2:#e7ebef; --panel:#fff; --panel2:#f4f6f8; --borde:#e2e7eb;
   --texto:#121c24; --tenue:#5f6e78;
   --pri:#0e9d7c; --pri2:#0b7f62; --priS:#e3f6f0;

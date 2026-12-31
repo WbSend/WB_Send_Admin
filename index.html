@@ -9,9 +9,12 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
+<!-- 5.99.457 · evita que el navegador fuerce su propio oscurecido cuando el teléfono está en
+     modo nocturno; style.css ajusta esto mismo por apariencia una vez carga. -->
+<meta name="color-scheme" content="light dark">
 <title>WB_Send · Panel administrador</title>
 <link rel="icon" type="image/png" href="img/favicon.png">
-<link rel="stylesheet" href="style.css?v=456">
+<link rel="stylesheet" href="style.css?v=457">
 <script>
 (function(){
   var p = localStorage.getItem('wba_tema') || 'auto';
@@ -245,6 +248,6 @@
   <div id="toast" class="toast oculto"></div>
 </div>
 
-<script src="app.js?v=456"></script>
+<script src="app.js?v=457"></script>
 </body>
 </html>
