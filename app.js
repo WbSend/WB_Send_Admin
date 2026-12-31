@@ -920,9 +920,12 @@ const MODULOS = [
 ];
 const MONEDAS = ['USD', 'COP', 'EUR', 'MXN', 'ARS', 'CLP', 'PEN', 'BRL'];
 let PLANES = {}, planEditKey = '', TRIAL = null;
-const CLAVE_FREE = '__free__';   // 5.99.474 · pestaña especial "Free" en Planes: no es un plan vendible (no tiene costo/módulos propios),
-// es el selector de días/fecha de la prueba gratis GLOBAL (antes solo vivía en la consola de desarrollador local de la extensión)
-const ORDEN_PLANES = ['basico', 'básico', 'plus', 'pro']; // 5.99.450 · básico → plus → pro primero; lo demás, alfabético después
+const CLAVE_FREE = 'free';   // 5.99.475 · "Free" es un plan real del catálogo (módulos propios, igual que los demás), que ADEMÁS
+// lleva el selector de días/fecha de la prueba gratis GLOBAL (antes solo vivía en la consola de desarrollador local de la extensión)
+// 5.99.475 · módulos que trae por defecto un plan Free recién creado, para que se pueda "probar la herramienta":
+// se apagan los más avanzados/con costo/operativos de equipo; todo queda editable después desde el mismo checklist.
+const FREE_MODULOS_APAGADOS_DEFECTO = ['ia', 'agenda', 'google', 'campaigns', 'work', 'ship', 'salesmod', 'sales'];
+const ORDEN_PLANES = ['free', 'basico', 'básico', 'plus', 'pro']; // 5.99.450/475 · free primero, luego básico → plus → pro; lo demás, alfabético después
 function clavesPlanesOrdenadas() {
   return Object.keys(PLANES).sort((a, b) => {
     const ia = ORDEN_PLANES.indexOf(a.toLowerCase()), ib = ORDEN_PLANES.indexOf(b.toLowerCase());
@@ -934,7 +937,13 @@ function clavesPlanesOrdenadas() {
 async function cargarPlanes() {
   try { const r = await api('planes_get'); PLANES = r.planes || {}; } catch (e) { toast('Error cargando planes: ' + e.message); PLANES = {}; }
   try { const r2 = await api('trial_get'); TRIAL = r2.tri || null; } catch (e) { TRIAL = null; }
-  if (!planEditKey || (planEditKey !== CLAVE_FREE && !PLANES[planEditKey])) { const primero = clavesPlanesOrdenadas()[0]; if (primero) planEditKey = primero; }
+  // 5.99.475 · el plan "Free" ahora es un plan real del catálogo (con sus 23 módulos, como los demás); si todavía no existe
+  // (primera vez que se abre esta pestaña tras la migración) se crea solo, con un set de módulos recomendado para prueba.
+  if (!PLANES[CLAVE_FREE]) {
+    PLANES[CLAVE_FREE] = { label: 'Free', months: 1, moneda: 'USD', costoUSD: 0, x: FREE_MODULOS_APAGADOS_DEFECTO.slice(), activo: true };
+    try { await api('planes_set', { planes: PLANES }); } catch (e) { toast('No se pudo crear el plan Free: ' + e.message); }
+  }
+  if (!planEditKey || !PLANES[planEditKey]) { const primero = clavesPlanesOrdenadas()[0]; if (primero) planEditKey = primero; }
   renderPlanesTabs();
   renderPlanEditor();
 }
@@ -945,51 +954,38 @@ function renderPlanesTabs() {
     const b = document.createElement('button'); b.className = 'btn-tema' + (k === planEditKey ? ' activo' : '');
     b.style.opacity = inactivo ? '.55' : '';
     b.title = inactivo ? 'Plan desactivado: no aparece para asignarlo a empresas nuevas.' : '';
-    b.textContent = (PLANES[k].label || k) + (inactivo ? ' (apagado)' : '');
+    let txt = (PLANES[k].label || k) + (inactivo ? ' (apagado)' : '');
+    if (k === CLAVE_FREE && TRIAL && TRIAL.d) txt += ' (' + TRIAL.d + ' días)';
+    b.textContent = txt;
     b.onclick = () => { planEditKey = k; renderPlanEditor(); renderPlanesTabs(); };
     cont.appendChild(b);
   });
-  // 5.99.474 · "Free" va aparte, al final: no es un plan del catálogo (PLANES), es el selector global de prueba gratis
-  const bf = document.createElement('button'); bf.className = 'btn-tema' + (planEditKey === CLAVE_FREE ? ' activo' : '');
-  bf.title = 'Días (o fecha límite de campaña) de prueba gratis para instalaciones sin licencia, en todas partes.';
-  bf.textContent = 'Free' + (TRIAL && TRIAL.d ? ' (' + TRIAL.d + ' días)' : '');
-  bf.onclick = () => { planEditKey = CLAVE_FREE; renderPlanEditor(); renderPlanesTabs(); };
-  cont.appendChild(bf);
-}
-function renderPlanEditorFree() {
-  const ed = $('#planEditor'); ed.classList.remove('oculto');
-  const dActual = TRIAL ? TRIAL.d : 0, uActual = TRIAL && TRIAL.u ? new Date(TRIAL.u).toISOString().slice(0, 10) : '';
-  ed.innerHTML = `
-    <p class="subt" style="margin-top:0;">Prueba gratis (Free)</p>
-    <p class="nota">Días de prueba para cualquier instalación sin licencia (0 = sin prueba), y opcionalmente una fecha límite de campaña. Aplica a todas partes, no a una empresa en particular — es el mismo selector que ya tiene la consola de desarrollador local de la extensión, ahora también aquí.</p>
-    <div class="row wrap" style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap;">
-      ${[0, 3, 7, 15, 30].map(d => `<button class="btn btn-chico ${String(dActual) === String(d) ? 'btn-primario' : 'btn-tenue'}" data-freetrialpick="${d}">${d ? d + ' días' : 'Sin prueba'}</button>`).join('')}
-      <label>Otro<input id="freeTrialDias" type="number" min="0" max="90" value="${dActual || ''}" style="width:80px;"></label>
-      <label>Hasta (opcional)<input id="freeTrialHasta" type="date" value="${uActual}"></label>
-    </div>
-    <div class="tj-acciones" style="margin-top:12px;">
-      <button class="btn btn-chico btn-primario" style="width:auto;" id="btnFreeTrialPub">Publicar</button>
-      ${TRIAL ? '<button class="btn btn-chico btn-peligro" id="btnFreeTrialClr">Quitar prueba (0 días)</button>' : ''}
-    </div>
-    <div class="nota" id="planMsg"></div>`;
-  $$('[data-freetrialpick]', ed).forEach(b => b.onclick = () => { $('#freeTrialDias').value = b.dataset.freetrialpick; });
-  const publicar = async (dias, hasta) => {
-    try { const r = await api('trial_set', { dias, hasta }); TRIAL = r.tri || null; $('#planMsg').textContent = '✔ Prueba gratis de ' + dias + ' día(s) publicada' + (hasta ? ' hasta ' + hasta : '') + '.'; renderPlanesTabs(); }
-    catch (e) { $('#planMsg').textContent = 'Error: ' + e.message; }
-  };
-  $('#btnFreeTrialPub').onclick = () => publicar(Math.max(0, Math.min(90, parseInt($('#freeTrialDias').value, 10) || 0)), $('#freeTrialHasta').value || '');
-  if (TRIAL) $('#btnFreeTrialClr').onclick = () => publicar(0, '');
 }
 function renderPlanEditor() {
   const ed = $('#planEditor');
-  if (planEditKey === CLAVE_FREE) { renderPlanEditorFree(); return; }
   if (!planEditKey || !PLANES[planEditKey]) { ed.classList.add('oculto'); ed.innerHTML = ''; return; }
   ed.classList.remove('oculto');
+  const esFree = planEditKey === CLAVE_FREE;
   const p = PLANES[planEditKey], x = new Set(p.x || []);
+  // 5.99.475 · el plan "Free" lleva, ADEMÁS de los campos normales de cualquier plan, el selector de días/fecha límite
+  // de la prueba gratis GLOBAL (mismo selector que ya tenía la consola de desarrollador local de la extensión).
+  const dActual = TRIAL ? TRIAL.d : 0, uActual = TRIAL && TRIAL.u ? new Date(TRIAL.u).toISOString().slice(0, 10) : '';
+  const bloqueTrial = !esFree ? '' : `
+    <div style="border:1px solid var(--borde); border-radius:10px; padding:10px 12px; margin-bottom:14px;">
+      <p class="subt" style="margin-top:0;">Días de prueba gratis (global)</p>
+      <p class="nota" style="margin-top:0;">Aplica a cualquier instalación sin licencia, en todas partes (0 = sin prueba), con fecha límite de campaña opcional.</p>
+      <div class="row wrap" style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap;">
+        ${[0, 3, 7, 15, 30].map(d => `<button type="button" class="btn btn-chico ${String(dActual) === String(d) ? 'btn-primario' : 'btn-tenue'}" data-freetrialpick="${d}">${d ? d + ' días' : 'Sin prueba'}</button>`).join('')}
+        <label>Otro<input id="freeTrialDias" type="number" min="0" max="90" value="${dActual || ''}" style="width:80px;"></label>
+        <label>Hasta (opcional)<input id="freeTrialHasta" type="date" value="${uActual}"></label>
+        <button type="button" class="btn btn-chico btn-primario" id="btnFreeTrialPub">Publicar días/fecha</button>
+      </div>
+    </div>`;
   ed.innerHTML = `
+    ${bloqueTrial}
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:4px 16px;">
       <label>Clave interna<input id="pClave" type="text" value="${planEditKey}" disabled></label>
-      <label>Nombre visible<input id="pLabel" type="text" value="${p.label || ''}"></label>
+      <label>Nombre visible<input id="pLabel" type="text" value="${p.label || ''}" ${esFree ? 'disabled' : ''}></label>
       <label>Meses por licencia<input id="pMonths" type="text" value="${p.months || 1}"></label>
       <label>Costo de licencia<div class="row" style="display:flex; gap:6px; align-items:center;">
         <select id="pMoneda" style="width:90px;">${MONEDAS.map(m => `<option ${((p.moneda || 'USD') === m) ? 'selected' : ''}>${m}</option>`).join('')}</select>
@@ -1000,22 +996,30 @@ function renderPlanEditor() {
     <label class="chk" style="margin-top:10px;" title="Si lo apagas, el plan sigue existiendo y las empresas que ya lo tengan no se afectan; solo deja de aparecer para asignarlo a empresas nuevas.">
       <input type="checkbox" id="pActivo" ${p.activo === false ? '' : 'checked'}> Plan activo (disponible para asignar a empresas)
     </label>
-    <p class="subt" style="margin-top:12px;">Módulos que incluye</p>
+    <p class="subt" style="margin-top:12px;">Módulos que incluye${esFree ? ' (lo que puede probar un Free)' : ''}</p>
     <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:4px 10px;">
       ${MODULOS.map(([mk, ml]) => `<label class="chk" style="margin-bottom:2px;"><input type="checkbox" data-mod="${mk}" ${x.has(mk) ? '' : 'checked'}> ${ml}</label>`).join('')}
     </div>
     <div class="tj-acciones" style="margin-top:12px;">
       <button class="btn btn-chico btn-primario" style="width:auto;" id="btnPlanGuardar">Guardar plan</button>
-      <button class="btn btn-chico btn-peligro" id="btnPlanBorrar">Borrar plan</button>
+      ${esFree ? '' : '<button class="btn btn-chico btn-peligro" id="btnPlanBorrar">Borrar plan</button>'}
     </div>
     <div class="nota" id="planMsg"></div>`;
   conSeparadorMiles($('#pCosto'), $('#pCostoSimbolo'), $('#pMoneda'));
+  if (esFree) {
+    $$('[data-freetrialpick]', ed).forEach(b => b.onclick = () => { $('#freeTrialDias').value = b.dataset.freetrialpick; });
+    $('#btnFreeTrialPub').onclick = async () => {
+      const dias = Math.max(0, Math.min(90, parseInt($('#freeTrialDias').value, 10) || 0)), hasta = $('#freeTrialHasta').value || '';
+      try { const r = await api('trial_set', { dias, hasta }); TRIAL = r.tri || null; $('#planMsg').textContent = '✔ Prueba gratis de ' + dias + ' día(s) publicada' + (hasta ? ' hasta ' + hasta : '') + '.'; renderPlanesTabs(); }
+      catch (e) { $('#planMsg').textContent = 'Error: ' + e.message; }
+    };
+  }
   $('#btnPlanGuardar').onclick = async () => {
     const offs = $$('[data-mod]', ed).filter(c => !c.checked).map(c => c.dataset.mod);
-    PLANES[planEditKey] = { label: $('#pLabel').value.trim() || planEditKey, months: Number($('#pMonths').value) || 1, moneda: $('#pMoneda').value, costoUSD: leerMiles($('#pCosto').value), x: offs, activo: $('#pActivo').checked };
+    PLANES[planEditKey] = { label: esFree ? 'Free' : ($('#pLabel').value.trim() || planEditKey), months: Number($('#pMonths').value) || 1, moneda: $('#pMoneda').value, costoUSD: leerMiles($('#pCosto').value), x: offs, activo: $('#pActivo').checked };
     try { await api('planes_set', { planes: PLANES }); $('#planMsg').textContent = '✔ Guardado.'; renderPlanesTabs(); } catch (e) { $('#planMsg').textContent = 'Error: ' + e.message; }
   };
-  $('#btnPlanBorrar').onclick = async () => {
+  if (!esFree) $('#btnPlanBorrar').onclick = async () => {
     const ok = await confirmar('Borrar plan', `¿Borrar el plan <b>${p.label || planEditKey}</b>? Las empresas que ya lo tengan asignado conservan sus módulos actuales hasta que les cambies el plan.`);
     if (!ok) return;
     delete PLANES[planEditKey]; planEditKey = '';
