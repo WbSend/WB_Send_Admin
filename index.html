@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>WB_Send · Panel administrador</title>
 <link rel="icon" type="image/png" href="img/favicon.png">
-<link rel="stylesheet" href="style.css?v=451">
+<link rel="stylesheet" href="style.css?v=452">
 <script>
 (function(){
   var p = localStorage.getItem('wba_tema') || 'auto';
@@ -113,6 +113,33 @@
         </div>
         <div class="nota" id="repoSubirMsg"></div>
       </div>
+      <div class="tj tj-ancho" style="margin-bottom:14px;">
+        <h3>Publicar una versión nueva</h3>
+        <p class="nota">A tus usuarios con WhatsApp Web abierto les aparece una ventana con el botón de descarga y un punto rojo en Actualizaciones. «Obligatoria» bloquea las versiones anteriores hasta que actualicen.</p>
+        <div class="fila-subida">
+          <label style="flex:1; min-width:140px;">Versión<input type="text" id="avUv" placeholder="5.99.450"></label>
+          <label style="flex:2; min-width:220px;">Enlace de descarga (opcional)<input type="text" id="avUu" placeholder="https://…"></label>
+        </div>
+        <label>Nota para el usuario (opcional)<input type="text" id="avUn" maxlength="200" placeholder="Qué cambió en esta versión"></label>
+        <div class="fila-subida">
+          <label style="flex:1; min-width:200px;">Cómo notificar
+            <select id="avUb">
+              <option value="1:0">A todos a la vez</option>
+              <option value="3:10">3 bloques cada 10 min</option>
+              <option value="6:10">6 bloques cada 10 min</option>
+              <option value="8:15">8 bloques cada 15 min</option>
+              <option value="12:15">12 bloques cada 15 min</option>
+            </select>
+          </label>
+          <label class="chk" style="align-self:center;"><input type="checkbox" id="avUr"> Obligatoria</label>
+        </div>
+        <div class="tj-acciones">
+          <button class="btn btn-primario" id="avPublicarBtn" style="width:auto;">Publicar aviso a todos</button>
+          <button class="btn btn-tenue oculto" id="avRetirarBtn" style="width:auto;">Retirar aviso</button>
+        </div>
+        <div class="nota" id="avMsg"></div>
+        <div class="nota" id="avEstado"></div>
+      </div>
       <div id="instaladoresLista" class="lista-tarjetas"></div>
     </section>
 
@@ -212,6 +239,6 @@
   <div id="toast" class="toast oculto"></div>
 </div>
 
-<script src="app.js?v=451"></script>
+<script src="app.js?v=452"></script>
 </body>
 </html>

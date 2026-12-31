@@ -191,6 +191,7 @@ async function cargarTodo() {
   cargarErrores();
   cargarInstaladores();
   cargarSolicitudes();
+  cargarAvisoEstado();
 }
 
 // ---------- Solicitudes (activación de número nuevo, cambio de número, baja, módulo) ----------
@@ -704,6 +705,51 @@ async function cargarInstaladores() {
   } catch (e) { /* silencioso */ }
 }
 
+// 5.99.451 · "Publicar aviso a todos" / "Retirar aviso": equivalente al botón del mismo nombre en el
+// módulo Desarrollador de la extensión (Control remoto y prueba gratis), ahora disponible desde el Dashboard.
+function avisoBloques() {
+  const [b, m] = ($('#avUb').value || '1:0').split(':').map(Number);
+  return { b, m };
+}
+async function cargarAvisoEstado() {
+  try {
+    const r = await api('pub_estado');
+    const upd = r.upd;
+    const btnRetirar = $('#avRetirarBtn');
+    if (upd && upd.v) {
+      $('#avEstado').textContent = 'Publicado ahora: versión ' + upd.v + (upd.req ? ' (obligatoria)' : '') + (upd.b > 1 ? ' · por bloques (' + upd.b + ' cada ' + upd.m + ' min)' : '');
+      btnRetirar.textContent = 'Retirar aviso (' + upd.v + ')';
+      btnRetirar.classList.remove('oculto');
+    } else {
+      $('#avEstado').textContent = 'No hay ningún aviso publicado en este momento.';
+      btnRetirar.classList.add('oculto');
+    }
+  } catch (e) { $('#avEstado').textContent = ''; }
+}
+$('#avPublicarBtn').onclick = async () => {
+  const v = $('#avUv').value.trim(), u = $('#avUu').value.trim(), n = $('#avUn').value.trim(), req = $('#avUr').checked;
+  const { b, m } = avisoBloques();
+  const msg = $('#avMsg'); msg.textContent = '';
+  if (!/^\d+(\.\d+){1,3}$/.test(v)) { msg.textContent = 'Escribe la versión en formato 5.99.450.'; return; }
+  const btn = $('#avPublicarBtn'); btn.disabled = true;
+  try {
+    await api('pub_update', { v, u, n, req, b, m });
+    msg.textContent = '✔ Aviso publicado. Las copias con WhatsApp Web abierto lo reciben en cerca de 1 minuto.';
+    cargarAvisoEstado();
+  } catch (e) {
+    msg.textContent = e.message === 'sin_llave_de_firma'
+      ? 'Falta configurar la llave de firma (DEV_SIGN_JWK) en Supabase.'
+      : 'Error: ' + e.message;
+  } finally { btn.disabled = false; }
+};
+$('#avRetirarBtn').onclick = async () => {
+  const ok = await confirmar('Retirar aviso', '¿Quitar el aviso de actualización que está publicado ahora?');
+  if (!ok) return;
+  const msg = $('#avMsg'); msg.textContent = '';
+  try { await api('pub_update_clear'); msg.textContent = '✔ Aviso retirado.'; cargarAvisoEstado(); }
+  catch (e) { msg.textContent = 'Error: ' + e.message; }
+};
+
 // 5.99.450 · al elegir el .exe, si el nombre ya trae una versión (ej. "WB_Send_Setup_5.99.450.exe") la detecta y
 // la pone sola en el campo Versión (solo si el campo estaba vacío, para no pisar lo que el usuario ya haya escrito)
 $('#repoArchivo').addEventListener('change', () => {
@@ -729,6 +775,9 @@ $('#repoSubirBtn').onclick = async () => {
     const up = await fetch(r.subir_a, { method: 'PUT', headers: { 'content-type': file.type || 'application/octet-stream' }, body: file });
     if (!up.ok) { msg.textContent = 'Falló la subida (' + up.status + ').'; btn.disabled = false; return; }
     msg.textContent = '✔ Publicado como ' + r.nombre;
+    // 5.99.451 · deja listos la versión y el enlace en la caja de "Publicar aviso a todos", para no retipearlos
+    if (!$('#avUv').value.trim()) $('#avUv').value = version;
+    if (!$('#avUu').value.trim() && r.url_publica) $('#avUu').value = r.url_publica;
     archivoInput.value = ''; versionInput.value = '';
     cargarInstaladores();
   } catch (e) {
