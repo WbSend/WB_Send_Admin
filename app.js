@@ -239,7 +239,43 @@ async function cargarTodo() {
   cargarSolicitudes();
   cargarAvisoEstado();
   cargarLicenciasFree();
+  cargarCampana();
 }
+
+// ---------- Campana de notificaciones ----------
+const ETIQUETA_CAMPANA_TAB = { numreq: 'solicitudes', bajareq: 'solicitudes', actreq: 'solicitudes', modreq: 'solicitudes', error: 'errores' };
+async function cargarCampana() {
+  try {
+    const r = await api('notif_resumen');
+    const items = r.items || [];
+    const badge = $('#campanaBadge');
+    if (items.length) { badge.textContent = items.length > 99 ? '99+' : items.length; badge.classList.remove('oculto'); }
+    else badge.classList.add('oculto');
+    const cont = $('#campanaLista'); cont.innerHTML = '';
+    if (!items.length) { cont.innerHTML = '<p class="sm mut" style="margin:10px;">Sin novedades.</p>'; return; }
+    items.forEach(it => {
+      const div = document.createElement('div'); div.className = 'campana-item';
+      const fecha = it.fecha ? new Date(it.fecha).toLocaleString('es-CO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+      div.innerHTML = `<p>${esc(it.mensaje)}</p><span class="sm mut">${fecha}</span>`;
+      div.onclick = () => {
+        $('#campanaPanel').classList.add('oculto');
+        if (it.tipo === 'inactividad_30d') {
+          api('notif_resolver', { id: it.id }).then(() => cargarCampana()).catch(() => {});
+          $('[data-tab="licencias"]').click();
+          if (it.lic) setTimeout(() => { $('#filtroLic').value = it.lic; renderLicencias(); }, 150);
+        } else {
+          const tab = ETIQUETA_CAMPANA_TAB[it.tipo]; if (tab) $(`[data-tab="${tab}"]`).click();
+        }
+      };
+      cont.appendChild(div);
+    });
+  } catch (e) { $('#campanaLista').innerHTML = '<p class="sm mut" style="margin:10px;">Error: ' + esc(e.message) + '</p>'; }
+}
+$('#btnCampana').onclick = (ev) => { ev.stopPropagation(); $('#campanaPanel').classList.toggle('oculto'); };
+document.addEventListener('click', (ev) => {
+  const cont = $('#campanaCont');
+  if (cont && !cont.contains(ev.target)) $('#campanaPanel').classList.add('oculto');
+});
 
 // ---------- Licencias Free (números conectados sin ninguna licencia creada) ----------
 let LICENCIAS_FREE = [];
@@ -539,22 +575,51 @@ async function altaLicencia(emp) {
 // 5.99.467 · «Crear licencia individual»: licencia suelta para una sola línea, SIN empresa ni cupo
 // (gap #2 de la auditoría de paridad con el panel Desarrollador de la extensión, opción A: el
 // vencimiento se guarda de verdad en la propia licencia). El ID lo genera el servidor solo.
+function codigoLicIndividual() {
+  const usados = new Set((LICENCIAS || []).map(l => l.id));
+  for (let i = 0; i < 20; i++) {
+    const cod = 'IND-' + Math.random().toString(36).slice(2, 10).toUpperCase();
+    if (!usados.has(cod)) return cod;
+  }
+  return 'IND-' + Date.now().toString(36).toUpperCase();
+}
 $('#btnLicIndividual').onclick = async () => {
+  // 5.99.468 · ficha completa: nombre, plan (igual que una empresa) y el código visible antes de
+  // confirmar (mismo patrón que «Nueva empresa»); el servidor usa este código si sigue libre, o genera
+  // uno propio sin fallar si alguien más lo tomó primero.
+  const pk = clavesPlanesOrdenadas().filter(k => PLANES[k].activo !== false);
+  const opcionesPlan = `<option value="">— Sin plan (solo la duración de abajo) —</option>` + pk.map(k => `<option value="${k}">${PLANES[k].label || k}</option>`).join('');
   const ok = await confirmar('Crear licencia individual', `
+    <label>Nombre o referencia del cliente (opcional)<input id="fIndNom" type="text" maxlength="120"></label>
     <label>Número de WhatsApp (con indicativo, solo dígitos)<input id="fIndP" type="text" placeholder="573001234567"></label>
+    <label>Código interno (automático)<input id="fIndCod" type="text" maxlength="20" readonly style="opacity:.75" value="${codigoLicIndividual()}"></label>
+    <label>Plan<select id="fIndPlan">${opcionesPlan}</select></label>
     <label>Duración (meses, 1-12)<input id="fIndMeses" type="text" value="1"></label>
-    <p class="sm mut" style="margin:-6px 0 0">No pertenece a ninguna empresa ni cuenta contra ningún cupo. El ID interno lo genera el Dashboard automáticamente.</p>
+    <p class="sm mut" style="margin:-6px 0 0">No pertenece a ninguna empresa ni cuenta contra ningún cupo. Al elegir un plan, la duración se ajusta sola a lo que dura ese plan (puedes cambiarla a mano).</p>
   `);
   if (!ok) return;
   const numero = $('#fIndP').value.replace(/\D/g, '');
   const meses = Math.min(12, Math.max(1, parseInt($('#fIndMeses').value, 10) || 1));
+  const nombre = $('#fIndNom').value.trim();
+  const idSug = $('#fIndCod').value.trim();
+  const plan = $('#fIndPlan').value;
   if (!numero) { toast('Escribe el número.'); return; }
+  const body = { numero, meses, id_sugerido: idSug };
+  if (nombre) body.nombre = nombre;
+  if (plan) { body.plan = plan; body.plan_etiqueta = PLANES[plan].label || plan; }
   try {
-    const r = await api('lic_individual', { numero, meses });
+    const r = await api('lic_individual', body);
     toast('Licencia individual creada: ' + r.id + ' (vence ' + fechaSolo(r.vencimiento) + ')');
     cargarLicencias();
   } catch (e) { toast('Error: ' + e.message); }
 };
+document.addEventListener('change', (ev) => {
+  // 5.99.468 · al elegir el plan en «Licencia individual», ajusta sola la duración a lo que dura ese plan
+  if (ev.target && ev.target.id === 'fIndPlan') {
+    const meses = $('#fIndMeses'); const plan = ev.target.value;
+    if (meses && plan && PLANES[plan]) meses.value = PLANES[plan].months || 1;
+  }
+});
 
 async function editarPlanEmpresa(emp) {
   let act; try { act = (await api('emp_lics', { emp })).empresa; } catch (e) { toast('Error: ' + e.message); return; }
@@ -674,6 +739,7 @@ function renderLicencias() {
         <div class="fila"><span>Número</span><b>${l.p ? '+' + l.p : '—'}</b></div>
         <div class="fila"><span>Empresa</span><b>${l.emp || (l.individual ? 'Ninguna (individual)' : '—')}</b></div>
         ${l.individual ? `<div class="fila"><span>Vencimiento</span><b>${fechaSolo(l.vencimiento)}</b></div>` : ''}
+        ${l.individual ? `<div class="fila"><span>Plan</span><b>${l.plan_etiqueta || l.plan || 'sin plan'}</b></div>` : ''}
         <div class="fila"><span>Versión</span><b>${l.v || '—'}</b></div>
         <div class="fila"><span>Última conexión</span><b>${l.last ? fecha(l.last) : 'todavía sin reportar'}</b></div>
         <div class="fila"><span>Estado administrativo</span><span class="badge ${baja ? 'badge-revocada' : 'badge-activa'}">${estadoAdm}</span></div>

@@ -14,7 +14,7 @@
 <meta name="color-scheme" content="light dark">
 <title>WB_Send · Panel administrador</title>
 <link rel="icon" type="image/png" href="img/favicon.png">
-<link rel="stylesheet" href="style.css?v=467">
+<link rel="stylesheet" href="style.css?v=468">
 <script>
 (function(){
   var p = localStorage.getItem('wba_tema') || 'auto';
@@ -92,6 +92,13 @@
       </div>
     </nav>
     <div class="topbar-acciones">
+      <div class="campana-cont" id="campanaCont">
+        <button id="btnCampana" class="btn-campana" title="Notificaciones">🔔<span id="campanaBadge" class="campana-badge oculto">0</span></button>
+        <div class="campana-panel oculto" id="campanaPanel">
+          <div class="campana-panel-cab">Notificaciones</div>
+          <div id="campanaLista" class="campana-lista"><p class="sm mut" style="margin:10px;">Cargando…</p></div>
+        </div>
+      </div>
       <button id="btnTema" class="btn-tema" title="Cambiar apariencia">🌙 Oscuro</button>
       <button id="btnRefrescar" class="btn btn-chico">↻ Actualizar</button>
       <button id="btnSalir" class="btn btn-chico btn-tenue">Salir</button>
@@ -277,6 +284,6 @@
   <div id="toast" class="toast oculto"></div>
 </div>
 
-<script src="app.js?v=467"></script>
+<script src="app.js?v=468"></script>
 </body>
 </html>

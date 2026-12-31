@@ -111,6 +111,22 @@ input[type=password]:focus,input[type=text]:focus,select:focus,textarea:focus{
 }
 .tab-mas-panel .tab{text-align:left; width:100%;}
 
+.campana-cont{position:relative;}
+.btn-campana{background:var(--panel2); color:var(--texto); border:1px solid var(--borde); border-radius:9px; padding:7px 10px; font-size:.95rem; cursor:pointer; position:relative; line-height:1;}
+.btn-campana:hover{border-color:color-mix(in srgb, var(--pri) 45%, var(--borde));}
+.campana-badge{position:absolute; top:-6px; right:-6px; background:#e5484d; color:#fff; font-size:.62rem; font-weight:700; line-height:1; border-radius:999px; padding:3px 5px; min-width:16px; text-align:center;}
+.campana-panel{
+  position:absolute; top:calc(100% + 8px); right:0; background:var(--panel); border:1px solid var(--borde);
+  border-radius:11px; box-shadow:var(--sombra-chica); width:320px; max-width:calc(100vw - 24px); max-height:70vh;
+  overflow-y:auto; z-index:40;
+}
+.campana-panel-cab{padding:10px 12px; font-weight:800; font-size:.86rem; border-bottom:1px solid var(--borde);}
+.campana-lista{display:flex; flex-direction:column;}
+.campana-item{padding:9px 12px; border-bottom:1px solid var(--borde); cursor:pointer; transition:background .12s;}
+.campana-item:last-child{border-bottom:none;}
+.campana-item:hover{background:var(--panel2);}
+.campana-item p{margin:0 0 3px; font-size:.82rem;}
+
 main{padding:22px 18px 48px; max-width:1180px; margin:0 auto;}
 .barra-vista{display:flex; align-items:center; gap:12px; margin-bottom:16px; flex-wrap:wrap;}
 .barra-vista h2{margin:0; font-size:1.2rem; font-weight:800; letter-spacing:-.015em;}
