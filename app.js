@@ -919,7 +919,9 @@ const MODULOS = [
   ['sales', 'Ventas (modificar/anular)'], ['cat', 'Catálogo'], ['google', 'Sincronización con Google'], ['cfg', 'Ajustes']
 ];
 const MONEDAS = ['USD', 'COP', 'EUR', 'MXN', 'ARS', 'CLP', 'PEN', 'BRL'];
-let PLANES = {}, planEditKey = '';
+let PLANES = {}, planEditKey = '', TRIAL = null;
+const CLAVE_FREE = '__free__';   // 5.99.474 · pestaña especial "Free" en Planes: no es un plan vendible (no tiene costo/módulos propios),
+// es el selector de días/fecha de la prueba gratis GLOBAL (antes solo vivía en la consola de desarrollador local de la extensión)
 const ORDEN_PLANES = ['basico', 'básico', 'plus', 'pro']; // 5.99.450 · básico → plus → pro primero; lo demás, alfabético después
 function clavesPlanesOrdenadas() {
   return Object.keys(PLANES).sort((a, b) => {
@@ -931,7 +933,8 @@ function clavesPlanesOrdenadas() {
 }
 async function cargarPlanes() {
   try { const r = await api('planes_get'); PLANES = r.planes || {}; } catch (e) { toast('Error cargando planes: ' + e.message); PLANES = {}; }
-  if (!planEditKey || !PLANES[planEditKey]) { const primero = clavesPlanesOrdenadas()[0]; if (primero) planEditKey = primero; }
+  try { const r2 = await api('trial_get'); TRIAL = r2.tri || null; } catch (e) { TRIAL = null; }
+  if (!planEditKey || (planEditKey !== CLAVE_FREE && !PLANES[planEditKey])) { const primero = clavesPlanesOrdenadas()[0]; if (primero) planEditKey = primero; }
   renderPlanesTabs();
   renderPlanEditor();
 }
@@ -946,9 +949,40 @@ function renderPlanesTabs() {
     b.onclick = () => { planEditKey = k; renderPlanEditor(); renderPlanesTabs(); };
     cont.appendChild(b);
   });
+  // 5.99.474 · "Free" va aparte, al final: no es un plan del catálogo (PLANES), es el selector global de prueba gratis
+  const bf = document.createElement('button'); bf.className = 'btn-tema' + (planEditKey === CLAVE_FREE ? ' activo' : '');
+  bf.title = 'Días (o fecha límite de campaña) de prueba gratis para instalaciones sin licencia, en todas partes.';
+  bf.textContent = 'Free' + (TRIAL && TRIAL.d ? ' (' + TRIAL.d + ' días)' : '');
+  bf.onclick = () => { planEditKey = CLAVE_FREE; renderPlanEditor(); renderPlanesTabs(); };
+  cont.appendChild(bf);
+}
+function renderPlanEditorFree() {
+  const ed = $('#planEditor'); ed.classList.remove('oculto');
+  const dActual = TRIAL ? TRIAL.d : 0, uActual = TRIAL && TRIAL.u ? new Date(TRIAL.u).toISOString().slice(0, 10) : '';
+  ed.innerHTML = `
+    <p class="subt" style="margin-top:0;">Prueba gratis (Free)</p>
+    <p class="nota">Días de prueba para cualquier instalación sin licencia (0 = sin prueba), y opcionalmente una fecha límite de campaña. Aplica a todas partes, no a una empresa en particular — es el mismo selector que ya tiene la consola de desarrollador local de la extensión, ahora también aquí.</p>
+    <div class="row wrap" style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap;">
+      ${[0, 3, 7, 15, 30].map(d => `<button class="btn btn-chico ${String(dActual) === String(d) ? 'btn-primario' : 'btn-tenue'}" data-freetrialpick="${d}">${d ? d + ' días' : 'Sin prueba'}</button>`).join('')}
+      <label>Otro<input id="freeTrialDias" type="number" min="0" max="90" value="${dActual || ''}" style="width:80px;"></label>
+      <label>Hasta (opcional)<input id="freeTrialHasta" type="date" value="${uActual}"></label>
+    </div>
+    <div class="tj-acciones" style="margin-top:12px;">
+      <button class="btn btn-chico btn-primario" style="width:auto;" id="btnFreeTrialPub">Publicar</button>
+      ${TRIAL ? '<button class="btn btn-chico btn-peligro" id="btnFreeTrialClr">Quitar prueba (0 días)</button>' : ''}
+    </div>
+    <div class="nota" id="planMsg"></div>`;
+  $$('[data-freetrialpick]', ed).forEach(b => b.onclick = () => { $('#freeTrialDias').value = b.dataset.freetrialpick; });
+  const publicar = async (dias, hasta) => {
+    try { const r = await api('trial_set', { dias, hasta }); TRIAL = r.tri || null; $('#planMsg').textContent = '✔ Prueba gratis de ' + dias + ' día(s) publicada' + (hasta ? ' hasta ' + hasta : '') + '.'; renderPlanesTabs(); }
+    catch (e) { $('#planMsg').textContent = 'Error: ' + e.message; }
+  };
+  $('#btnFreeTrialPub').onclick = () => publicar(Math.max(0, Math.min(90, parseInt($('#freeTrialDias').value, 10) || 0)), $('#freeTrialHasta').value || '');
+  if (TRIAL) $('#btnFreeTrialClr').onclick = () => publicar(0, '');
 }
 function renderPlanEditor() {
   const ed = $('#planEditor');
+  if (planEditKey === CLAVE_FREE) { renderPlanEditorFree(); return; }
   if (!planEditKey || !PLANES[planEditKey]) { ed.classList.add('oculto'); ed.innerHTML = ''; return; }
   ed.classList.remove('oculto');
   const p = PLANES[planEditKey], x = new Set(p.x || []);
