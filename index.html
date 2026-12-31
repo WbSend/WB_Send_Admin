@@ -104,11 +104,13 @@
       <div class="barra-vista">
         <h2>Instaladores publicados</h2>
       </div>
-      <div class="tj" style="max-width:420px; margin-bottom:14px;">
+      <div class="tj tj-ancho" style="margin-bottom:14px;">
         <h3>Subir y publicar</h3>
-        <label>Archivo (.exe)<input type="file" id="repoArchivo" accept=".exe"></label>
-        <label>Versión (ej. 5.99.450)<input type="text" id="repoVersion" placeholder="5.99.450"></label>
-        <button class="btn btn-primario" id="repoSubirBtn">Subir y publicar</button>
+        <div class="fila-subida">
+          <label style="flex:2; min-width:220px;">Archivo (.exe)<input type="file" id="repoArchivo" accept=".exe"></label>
+          <label style="flex:1; min-width:160px;">Versión (ej. 5.99.450)<input type="text" id="repoVersion" placeholder="5.99.450"></label>
+          <button class="btn btn-primario" id="repoSubirBtn" style="width:auto; align-self:flex-end;">Subir y publicar</button>
+        </div>
         <div class="nota" id="repoSubirMsg"></div>
       </div>
       <div id="instaladoresLista" class="lista-tarjetas"></div>
@@ -116,42 +118,54 @@
 
     <section id="vistaSolicitudes" class="vista oculto">
       <div class="barra-vista"><h2>Solicitudes pendientes</h2></div>
-      <h3 class="subt">Activación de número nuevo</h3>
-      <div id="solActivacionLista" class="lista-tarjetas"></div>
-      <h3 class="subt">Cambio de número</h3>
-      <div id="solNumeroLista" class="lista-tarjetas"></div>
-      <h3 class="subt">Baja</h3>
-      <div id="solBajaLista" class="lista-tarjetas"></div>
-      <h3 class="subt">Módulo adicional</h3>
-      <div id="solModuloLista" class="lista-tarjetas"></div>
+      <div class="solicitudes-grid">
+        <div class="sol-col">
+          <h3 class="subt">Activación de número nuevo</h3>
+          <div id="solActivacionLista" class="lista-tarjetas"></div>
+        </div>
+        <div class="sol-col">
+          <h3 class="subt">Cambio de número</h3>
+          <div id="solNumeroLista" class="lista-tarjetas"></div>
+        </div>
+        <div class="sol-col">
+          <h3 class="subt">Baja</h3>
+          <div id="solBajaLista" class="lista-tarjetas"></div>
+        </div>
+        <div class="sol-col">
+          <h3 class="subt">Módulo adicional</h3>
+          <div id="solModuloLista" class="lista-tarjetas"></div>
+        </div>
+      </div>
     </section>
 
     <section id="vistaMantenimiento" class="vista oculto">
       <div class="barra-vista"><h2>Mantenimiento</h2></div>
-      <div class="tj" style="max-width:460px;">
-        <h3>Licencias duplicadas</h3>
-        <p class="nota">Números activos registrados en más de una licencia a la vez.</p>
-        <div class="tj-acciones">
-          <button class="btn btn-chico" id="btnVerDup">Ver duplicados</button>
-          <button class="btn btn-chico btn-tenue" id="btnLimpiarDup">Limpiar reportes duplicados</button>
+      <div class="mant-grid">
+        <div class="tj">
+          <h3>Licencias duplicadas</h3>
+          <p class="nota">Números activos registrados en más de una licencia a la vez.</p>
+          <div class="tj-acciones">
+            <button class="btn btn-chico" id="btnVerDup">Ver duplicados</button>
+            <button class="btn btn-chico btn-tenue" id="btnLimpiarDup">Limpiar reportes duplicados</button>
+          </div>
+          <div id="dupLista" style="margin-top:10px;"></div>
         </div>
-        <div id="dupLista" style="margin-top:10px;"></div>
-      </div>
-      <div class="tj" style="max-width:460px; margin-top:12px;">
-        <h3>Clasificar número</h3>
-        <label>Número (con indicativo)<input id="clasNum" type="text" placeholder="573001234567"></label>
-        <button class="btn btn-chico" id="btnClasificar">Clasificar</button>
-        <div class="nota" id="clasMsg"></div>
-      </div>
-      <div class="tj" style="max-width:460px; margin-top:12px;">
-        <h3>Países habilitados</h3>
-        <p class="nota">Indicativos (sin +) que pueden activar licencia, separados por coma. Vacío = todos.</p>
-        <label>Indicativos<input id="paisesLista" type="text" placeholder="57,52,51"></label>
-        <div class="tj-acciones">
-          <button class="btn btn-chico" id="btnPaisesCargar">Cargar</button>
-          <button class="btn btn-chico btn-primario" style="width:auto;" id="btnPaisesGuardar">Guardar</button>
+        <div class="tj">
+          <h3>Clasificar número</h3>
+          <label>Número (con indicativo)<input id="clasNum" type="text" placeholder="573001234567"></label>
+          <button class="btn btn-chico" id="btnClasificar">Clasificar</button>
+          <div class="nota" id="clasMsg"></div>
         </div>
-        <div class="nota" id="paisesMsg"></div>
+        <div class="tj">
+          <h3>Países habilitados</h3>
+          <p class="nota">Indicativos (sin +) que pueden activar licencia, separados por coma. Vacío = todos.</p>
+          <label>Indicativos<input id="paisesLista" type="text" placeholder="57,52,51"></label>
+          <div class="tj-acciones">
+            <button class="btn btn-chico" id="btnPaisesCargar">Cargar</button>
+            <button class="btn btn-chico btn-primario" style="width:auto;" id="btnPaisesGuardar">Guardar</button>
+          </div>
+          <div class="nota" id="paisesMsg"></div>
+        </div>
       </div>
     </section>
 
@@ -162,7 +176,7 @@
       </div>
       <p class="nota">Define qué módulos incluye cada plan y cuántos meses dura cada licencia. Al guardar, el plan queda disponible para asignarlo a cualquier empresa desde su ficha («Editar plan»).</p>
       <div id="planesTabs" class="row" style="display:flex; gap:6px; flex-wrap:wrap; margin:10px 0;"></div>
-      <div id="planEditor" class="tj oculto" style="max-width:640px;"></div>
+      <div id="planEditor" class="tj oculto"></div>
     </section>
 
     <section id="vistaSeguridad" class="vista oculto">

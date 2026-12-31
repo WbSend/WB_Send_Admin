@@ -540,13 +540,24 @@ const MODULOS = [
 ];
 const MONEDAS = ['USD', 'COP', 'EUR', 'MXN', 'ARS', 'CLP', 'PEN', 'BRL'];
 let PLANES = {}, planEditKey = '';
+const ORDEN_PLANES = ['basico', 'básico', 'plus', 'pro']; // 5.99.450 · básico → plus → pro primero; lo demás, alfabético después
+function clavesPlanesOrdenadas() {
+  return Object.keys(PLANES).sort((a, b) => {
+    const ia = ORDEN_PLANES.indexOf(a.toLowerCase()), ib = ORDEN_PLANES.indexOf(b.toLowerCase());
+    if (ia === -1 && ib === -1) return a.localeCompare(b);
+    if (ia === -1) return 1; if (ib === -1) return -1;
+    return ia - ib;
+  });
+}
 async function cargarPlanes() {
   try { const r = await api('planes_get'); PLANES = r.planes || {}; } catch (e) { toast('Error cargando planes: ' + e.message); PLANES = {}; }
+  if (!planEditKey || !PLANES[planEditKey]) { const primero = clavesPlanesOrdenadas()[0]; if (primero) planEditKey = primero; }
   renderPlanesTabs();
+  renderPlanEditor();
 }
 function renderPlanesTabs() {
   const cont = $('#planesTabs'); cont.innerHTML = '';
-  Object.keys(PLANES).forEach(k => {
+  clavesPlanesOrdenadas().forEach(k => {
     const b = document.createElement('button'); b.className = 'btn-tema' + (k === planEditKey ? ' activo' : ''); b.textContent = PLANES[k].label || k;
     b.onclick = () => { planEditKey = k; renderPlanEditor(); renderPlanesTabs(); };
     cont.appendChild(b);
@@ -558,13 +569,15 @@ function renderPlanEditor() {
   ed.classList.remove('oculto');
   const p = PLANES[planEditKey], x = new Set(p.x || []);
   ed.innerHTML = `
-    <label>Clave interna<input id="pClave" type="text" value="${planEditKey}" disabled></label>
-    <label>Nombre visible<input id="pLabel" type="text" value="${p.label || ''}"></label>
-    <label>Meses por licencia<input id="pMonths" type="text" value="${p.months || 1}"></label>
-    <label>Costo de licencia<div class="row" style="display:flex; gap:6px;">
-      <select id="pMoneda" style="width:90px;">${MONEDAS.map(m => `<option ${((p.moneda || 'USD') === m) ? 'selected' : ''}>${m}</option>`).join('')}</select>
-      <input id="pCosto" type="text" value="${p.costoUSD != null ? p.costoUSD : 0}" style="flex:1;">
-    </div></label>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:4px 16px;">
+      <label>Clave interna<input id="pClave" type="text" value="${planEditKey}" disabled></label>
+      <label>Nombre visible<input id="pLabel" type="text" value="${p.label || ''}"></label>
+      <label>Meses por licencia<input id="pMonths" type="text" value="${p.months || 1}"></label>
+      <label>Costo de licencia<div class="row" style="display:flex; gap:6px;">
+        <select id="pMoneda" style="width:90px;">${MONEDAS.map(m => `<option ${((p.moneda || 'USD') === m) ? 'selected' : ''}>${m}</option>`).join('')}</select>
+        <input id="pCosto" type="text" value="${p.costoUSD != null ? p.costoUSD : 0}" style="flex:1;">
+      </div></label>
+    </div>
     <p class="subt" style="margin-top:12px;">Módulos que incluye</p>
     <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:4px 10px;">
       ${MODULOS.map(([mk, ml]) => `<label class="chk" style="margin-bottom:2px;"><input type="checkbox" data-mod="${mk}" ${x.has(mk) ? '' : 'checked'}> ${ml}</label>`).join('')}
@@ -679,6 +692,15 @@ async function cargarInstaladores() {
     });
   } catch (e) { /* silencioso */ }
 }
+
+// 5.99.450 · al elegir el .exe, si el nombre ya trae una versión (ej. "WB_Send_Setup_5.99.450.exe") la detecta y
+// la pone sola en el campo Versión (solo si el campo estaba vacío, para no pisar lo que el usuario ya haya escrito)
+$('#repoArchivo').addEventListener('change', () => {
+  const f = $('#repoArchivo').files && $('#repoArchivo').files[0]; if (!f) return;
+  const vIn = $('#repoVersion'); if (vIn.value.trim()) return;
+  const m = f.name.match(/(\d+(?:\.\d+){1,3})(?=\.exe$|[^\d]|$)/);
+  if (m) vIn.value = m[1];
+});
 
 $('#repoSubirBtn').onclick = async () => {
   const archivoInput = $('#repoArchivo'), versionInput = $('#repoVersion'), msg = $('#repoSubirMsg');
