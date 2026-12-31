@@ -267,6 +267,42 @@
         <button id="btnSegGuardar" class="btn btn-primario">Crear / actualizar usuario</button>
         <p id="segMsg" class="nota"></p>
       </div>
+
+      <div class="tj" style="max-width:480px; margin-top:18px">
+        <h3>Correo de prueba</h3>
+        <p class="nota">Envía un correo de prueba con el servicio ya configurado, para confirmar que llega.</p>
+        <label>Correo destino
+          <input id="mlTo" type="text" autocomplete="off" placeholder="nombre@correo.com">
+        </label>
+        <button id="btnMlTest" class="btn btn-primario">Enviar correo de prueba</button>
+        <p id="mlMsg" class="nota"></p>
+      </div>
+
+      <div class="tj" style="max-width:480px; margin-top:18px">
+        <h3>WhatsApp de ventas y soporte</h3>
+        <p class="nota">Los usuarios en prueba (Free) ven un aviso con el botón «Contratar WB_Send_Pro»: aquí defines a dónde los lleva. El de soporte es un número aparte, con su propio interruptor.</p>
+        <label>WhatsApp de ventas (con indicativo)
+          <input id="vsWa" type="text" autocomplete="off" placeholder="Ej. 573001112233">
+        </label>
+        <label>Enlace de pago o página (opcional)
+          <input id="vsUrl" type="text" autocomplete="off" placeholder="https://…">
+        </label>
+        <label>Mensaje que se envía por WhatsApp
+          <input id="vsTx" type="text" autocomplete="off" placeholder="Hola, quiero contratar la licencia de WB_Send_Pro.">
+        </label>
+        <div style="border-top:1px solid var(--borde); margin:14px 0 10px; padding-top:10px">
+          <label class="chk"><input type="checkbox" id="vsSupOn" checked> Atender soporte por WhatsApp</label>
+          <p class="nota" style="margin:4px 0 8px">Si lo desactivas, el módulo Soporte solo ofrece autogestión y no muestra el botón de WhatsApp.</p>
+          <label>WhatsApp de soporte (con indicativo)
+            <input id="vsSupWa" type="text" autocomplete="off" placeholder="Ej. 573001112233">
+          </label>
+          <label>Horario o nota (opcional)
+            <input id="vsSupTx" type="text" autocomplete="off" placeholder="Lun a vie, 8 a. m. – 6 p. m." maxlength="160">
+          </label>
+        </div>
+        <button id="btnVsGuardar" class="btn btn-primario">Guardar</button>
+        <p id="vsMsg" class="nota"></p>
+      </div>
     </section>
   </main>
 
@@ -284,6 +320,6 @@
   <div id="toast" class="toast oculto"></div>
 </div>
 
-<script src="app.js?v=475"></script>
+<script src="app.js?v=476"></script>
 </body>
 </html>

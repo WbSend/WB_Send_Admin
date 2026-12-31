@@ -233,6 +233,27 @@ function initTabs() {
         : 'Error: ' + e.message;
     }
   };
+  // 5.99.476 · correo de prueba (antes solo existía en la consola local del desarrollador, con una
+  // dirección/clave propia del servicio viejo de Apps Script); aquí reutiliza el mismo servicio de
+  // correo ya configurado (correo-relay/Resend) — no pide URL ni clave, solo el destino.
+  $('#btnMlTest').onclick = async () => {
+    const to = $('#mlTo').value.trim();
+    $('#mlMsg').textContent = '';
+    if (!to) { $('#mlMsg').textContent = 'Escribe un correo destino.'; return; }
+    try { await api('mail_test', { to }); $('#mlMsg').textContent = '✔ Enviado. Revisa la bandeja (y spam) de ' + to + '.'; }
+    catch (e) { $('#mlMsg').textContent = 'Error: ' + e.message; }
+  };
+  // 5.99.476 · WhatsApp de ventas/soporte, portado de S.adm.sales (consola local de la extensión)
+  cargarVentasSoporte();
+  $('#btnVsGuardar').onclick = async () => {
+    const vs = {
+      whatsapp: $('#vsWa').value.trim(), url: $('#vsUrl').value.trim(), text: $('#vsTx').value.trim(),
+      sup: { on: $('#vsSupOn').checked, whatsapp: $('#vsSupWa').value.trim(), text: $('#vsSupTx').value.trim() },
+    };
+    $('#vsMsg').textContent = '';
+    try { await api('vs_set', { vs }); $('#vsMsg').textContent = '✔ Guardado.'; }
+    catch (e) { $('#vsMsg').textContent = 'Error: ' + e.message; }
+  };
   $('#btnErrBorrarTodos').onclick = async () => {
     const ok = await confirmar('Borrar todos los errores', '¿Seguro? Esto limpia el historial de errores reportados.');
     if (!ok) return;
@@ -242,6 +263,13 @@ function initTabs() {
   };
 }
 function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+async function cargarVentasSoporte() {
+  try {
+    const r = await api('vs_get'); const vs = r.vs || {}, sp = vs.sup || {};
+    $('#vsWa').value = vs.whatsapp || ''; $('#vsUrl').value = vs.url || ''; $('#vsTx').value = vs.text || '';
+    $('#vsSupOn').checked = sp.on !== false; $('#vsSupWa').value = sp.whatsapp || ''; $('#vsSupTx').value = sp.text || '';
+  } catch (e) { /* se deja vacío si aún no se ha configurado nunca */ }
+}
 
 // ---------- Tema (oscuro / claro / automático, igual que en la extensión) ----------
 function temaEfectivo(p) { return p === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'oscuro') : p; }
