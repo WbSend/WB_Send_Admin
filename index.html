@@ -14,7 +14,7 @@
 <meta name="color-scheme" content="light dark">
 <title>WB_Send · Panel administrador</title>
 <link rel="icon" type="image/png" href="img/favicon.png">
-<link rel="stylesheet" href="style.css?v=462">
+<link rel="stylesheet" href="style.css?v=463">
 <script>
 (function(){
   var p = localStorage.getItem('wba_tema') || 'auto';
@@ -68,13 +68,20 @@
     <nav id="tabs" class="tabs">
       <button data-tab="empresas" class="tab activo">Empresas</button>
       <button data-tab="solicitudes" class="tab">Solicitudes</button>
-      <button data-tab="licencias" class="tab">Licencias</button>
-      <button data-tab="licenciasFree" class="tab">Licencias Free</button>
-      <button data-tab="errores" class="tab">Errores</button>
-      <button data-tab="instaladores" class="tab">Instaladores</button>
+      <span class="tab-grupo">
+        <button data-tab="licencias" class="tab">Licencias</button>
+        <button data-tab="licenciasFree" class="tab tab-chica">Free</button>
+      </span>
       <button data-tab="planes" class="tab">Planes</button>
-      <button data-tab="mantenimiento" class="tab">Mantenimiento</button>
-      <button data-tab="seguridad" class="tab">Seguridad</button>
+      <div class="tab-mas" id="tabMas">
+        <button id="btnTabMas" class="tab tab-mas-btn" title="Más opciones">☰ Más</button>
+        <div class="tab-mas-panel oculto" id="tabMasPanel">
+          <button data-tab="errores" class="tab">Errores</button>
+          <button data-tab="instaladores" class="tab">Instaladores</button>
+          <button data-tab="mantenimiento" class="tab">Mantenimiento</button>
+          <button data-tab="seguridad" class="tab">Seguridad</button>
+        </div>
+      </div>
     </nav>
     <div class="topbar-acciones">
       <button id="btnTema" class="btn-tema" title="Cambiar apariencia">🌙 Oscuro</button>
@@ -260,6 +267,6 @@
   <div id="toast" class="toast oculto"></div>
 </div>
 
-<script src="app.js?v=462"></script>
+<script src="app.js?v=463"></script>
 </body>
 </html>

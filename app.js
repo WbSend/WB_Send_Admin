@@ -171,12 +171,24 @@ function mostrarApp() {
 
 // ---------- Tabs ----------
 function initTabs() {
-  $$('.tab').forEach(btn => btn.onclick = () => {
-    $$('.tab').forEach(b => b.classList.remove('activo'));
+  $$('.tab[data-tab]').forEach(btn => btn.onclick = () => {
+    $$('.tab[data-tab]').forEach(b => b.classList.remove('activo'));
     btn.classList.add('activo');
     $$('.vista').forEach(v => v.classList.add('oculto'));
     $('#vista' + cap(btn.dataset.tab)).classList.remove('oculto');
+    // 5.99.463 · si la pestaña elegida vive dentro de «☰ Más», ese botón también se marca activo
+    // y el desplegable se cierra, para no tapar la vista recién abierta.
+    const dentroDeMas = $('#tabMasPanel') && $('#tabMasPanel').contains(btn);
+    $('#btnTabMas') && $('#btnTabMas').classList.toggle('activo', !!dentroDeMas);
+    $('#tabMasPanel') && $('#tabMasPanel').classList.add('oculto');
   });
+  if ($('#btnTabMas')) {
+    $('#btnTabMas').onclick = (ev) => { ev.stopPropagation(); $('#tabMasPanel').classList.toggle('oculto'); };
+    document.addEventListener('click', (ev) => {
+      const panel = $('#tabMasPanel'); if (!panel || panel.classList.contains('oculto')) return;
+      if (!$('#tabMas').contains(ev.target)) panel.classList.add('oculto');
+    });
+  }
   $('#btnRefrescar').onclick = cargarTodo;
   $('#btnSalir').onclick = () => { api('dev_logout').catch(() => {}); Auth.salir(); location.reload(); };
   initTema();
@@ -382,7 +394,7 @@ function renderEmpresas() {
         <button class="btn btn-chico btn-tenue" data-iagcemp="${e.emp}">IA / Google (empresa)</button>
         <button class="btn btn-chico btn-tenue" data-eval="${e.emp}">Evaluaciones</button>
         <button class="btn btn-chico btn-tenue" data-ent="${e.emp}">Mensaje de entrega</button>
-        <button class="btn btn-chico btn-peligro" data-borrar="${e.emp}" title="Baja total: revoca certificado y licencias (liberando sus puestos), y permite dejar días de prueba gratuita para sus usuarios.">${baja ? 'Ya dada de baja' : 'Eliminar empresa'}</button>
+        <button class="btn btn-chico btn-peligro" data-borrar="${e.emp}" title="Baja total: revoca certificado y licencias (liberando sus puestos), y permite dejar días de prueba gratuita para sus usuarios. También funciona si ya estaba dada de baja, para borrarla del todo.">${baja ? 'Eliminar definitivamente' : 'Eliminar empresa'}</button>
       </div>`;
     cont.appendChild(div);
   });
@@ -399,8 +411,9 @@ function renderEmpresas() {
   $$('[data-eval]', cont).forEach(b => b.onclick = () => verEvaluaciones(b.dataset.eval));
   $$('[data-ent]', cont).forEach(b => b.onclick = () => verEntrega(b.dataset.ent));
   $$('[data-borrar]', cont).forEach(b => b.onclick = async () => {
-    if (b.textContent.trim() === 'Ya dada de baja') { toast('Esta empresa ya está dada de baja.'); return; }
+    const yaDeBaja = EMPRESAS.find(e => e.emp === b.dataset.borrar)?.estado !== 'activa';
     const ok = await confirmar('Eliminar empresa', `
+      ${yaDeBaja ? '<p><b>Esta empresa ya estaba dada de baja.</b> Puedes repetir la acción para borrarla por completo de la base.</p>' : ''}
       <p>Vas a dar de baja total <b>${esc(b.dataset.borrar)}</b>: se revoca su certificado y sus licencias quedan sin efecto (liberando sus puestos).</p>
       <label>Días de prueba gratuita que se les deja a sus usuarios (0 = ninguno; si no les dejas días, quedan bloqueados para volver a usar la versión gratuita)<input id="fBorrarDias" type="text" value="0"></label>
       <label><input id="fBorrarRegistro" type="checkbox" checked> Dejar un registro histórico (suspendida, visible en la lista)</label>
@@ -797,7 +810,7 @@ async function cargarInstaladores() {
     // 5.99.459 · aviso de la última versión subida, repetido arriba del todo y en medio de la caja de
     // subida (mismo dato de la tarjeta de abajo: nombre, tamaño y fecha de publicación).
     const u = files[0];
-    const txtUltima = u ? `Última versión subida: <b>${esc(u.nombre)}</b> · ${u.bytes ? (u.bytes / 1e6).toFixed(1) + ' MB' : '—'} · publicado ${fecha(u.creado)}` : 'Todavía no se ha subido ningún instalador.';
+    const txtUltima = u ? `Última versión subida: <b>${esc(u.nombre)}</b> · ${u.bytes ? (u.bytes / 1e6).toFixed(1) + ' MB' : '—'} · publicado ${fecha(u.creado)} · <a href="${u.url}" target="_blank" rel="noopener">enlace permanente</a> (no vence; queda así hasta la próxima subida)` : 'Todavía no se ha subido ningún instalador.';
     if ($('#repoUltimaTop')) $('#repoUltimaTop').innerHTML = txtUltima;
     if ($('#repoUltimaMedio')) $('#repoUltimaMedio').innerHTML = txtUltima;
     files.forEach(f => {
@@ -906,11 +919,20 @@ $('#repoSubirBtn').onclick = () => {
         xhr.onerror = () => reject(new Error('Falló la subida (conexión).'));
         xhr.send(file);
       });
-      subeFase(btn, { p: 100, texto: '✔ Publicado', full: true });
-      msg.textContent = '✔ Publicado como ' + r.nombre;
-      // 5.99.451 · deja listos la versión y el enlace en la caja de "Publicar aviso a todos", para no retipearlos
-      if (!$('#avUv').value.trim()) $('#avUv').value = version;
-      if (!$('#avUu').value.trim() && r.url_publica) $('#avUu').value = r.url_publica;
+      subeFase(btn, { p: 100, texto: 'Publicando aviso…', full: true });
+      // 5.99.463 · igual que lo hacía la extensión («Subir y publicar»): subir el instalador deja de una vez
+      // ese enlace activo para todos, sin un segundo clic aparte en «Publicar aviso a todos». El enlace público
+      // de Supabase Storage no vence, así que queda ahí permanentemente hasta que se suba una versión nueva.
+      $('#avUv').value = version;
+      if (r.url_publica) $('#avUu').value = r.url_publica;
+      try {
+        const { b: bq, m: mq } = avisoBloques();
+        await api('pub_update', { v: version, u: r.url_publica, n: $('#avUn').value.trim(), req: $('#avUr').checked, b: bq, m: mq });
+        msg.textContent = '✔ Publicado como ' + r.nombre + '. El aviso con este enlace ya quedó activo para todos.';
+        cargarAvisoEstado();
+      } catch (e) {
+        msg.textContent = '✔ Subido como ' + r.nombre + ', pero no se pudo activar el aviso automáticamente (' + e.message + '). Actívalo abajo en «Publicar aviso a todos».';
+      }
       archivoInput.value = ''; versionInput.value = '';
       cargarInstaladores();
       setTimeout(() => subeFase(btn, { p: 0, texto: 'Subir y publicar' }), 4000);

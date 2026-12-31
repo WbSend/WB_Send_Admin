@@ -96,6 +96,19 @@ input[type=password]:focus,input[type=text]:focus,select:focus,textarea:focus{
 .tab.activo{background:var(--priS); color:var(--pri); font-weight:700;}
 .topbar-acciones{display:flex; gap:8px; align-items:center;}
 
+.tab-grupo{display:flex; align-items:center; gap:0; background:color-mix(in srgb, var(--panel2) 55%, transparent); border-radius:9px; padding:2px;}
+.tab-grupo .tab{padding:7px 10px;}
+.tab-chica{font-size:.76rem; opacity:.85;}
+.tab-mas{position:relative;}
+.tab-mas-btn{display:flex; align-items:center; gap:4px;}
+.tab-mas-btn.activo{background:var(--priS); color:var(--pri); font-weight:700;}
+.tab-mas-panel{
+  position:absolute; top:calc(100% + 6px); right:0; background:var(--panel); border:1px solid var(--borde);
+  border-radius:11px; box-shadow:var(--sombra-chica); padding:6px; display:flex; flex-direction:column; gap:2px;
+  min-width:160px; z-index:30;
+}
+.tab-mas-panel .tab{text-align:left; width:100%;}
+
 main{padding:22px 18px 48px; max-width:1180px; margin:0 auto;}
 .barra-vista{display:flex; align-items:center; gap:12px; margin-bottom:16px; flex-wrap:wrap;}
 .barra-vista h2{margin:0; font-size:1.2rem; font-weight:800; letter-spacing:-.015em;}
