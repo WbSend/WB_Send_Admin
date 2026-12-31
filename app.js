@@ -792,6 +792,13 @@ async function cargarLicencias() {
     renderLicencias();
   } catch (e) { $('#licenciasEstado').textContent = 'Error: ' + e.message; }
 }
+// 5.99.473 · insignia del estado REAL (no solo "activado") de Google Calendario/Contactos por línea:
+// gris = apagado en esa línea, verde = el último intento de sincronizar funcionó, rojo = falló.
+function badgeGoogle(etiqueta, valor) {
+  if (!valor || valor === 'off') return `<span class="badge" style="opacity:.6;">${etiqueta}: apagado</span>`;
+  if (valor === 'ok') return `<span class="badge badge-activa">${etiqueta}: ok</span>`;
+  return `<span class="badge badge-revocada" title="El último intento de sincronizar falló">${etiqueta}: error</span>`;
+}
 function renderLicencias() {
   const filtro = $('#filtroLic').value || '';
   const cont = $('#licenciasLista'); cont.innerHTML = '';
@@ -811,6 +818,7 @@ function renderLicencias() {
         <div class="fila"><span>Última conexión</span><b>${l.last ? fecha(l.last) : 'todavía sin reportar'}</b></div>
         <div class="fila"><span>Estado administrativo</span><span class="badge ${baja ? 'badge-revocada' : 'badge-activa'}">${estadoAdm}</span></div>
         <div class="fila"><span>Conexión</span>${conexionReciente ? '<span class="badge badge-activa">reciente</span>' : '<span class="badge badge-suspendida">sin conexión reciente</span>'}</div>
+        ${(l.gc_real || l.gm_real) ? `<div class="fila"><span>Google (real)</span><span>${badgeGoogle('Calendario', l.gc_real)} ${badgeGoogle('Contactos', l.gm_real)}</span></div>` : ''}
         <div class="tj-acciones">
           <button class="btn btn-chico" data-sus="${l.id}" title="Pausa la licencia: dentro de pocos minutos deja de funcionar en el equipo del asesor, pero el puesto contratado sigue reservado para él. Se revierte con «Reactivar».">Suspender</button>
           <button class="btn btn-chico" data-react="${l.id}" title="Deshace una Suspensión o una Revocación: la licencia vuelve a funcionar con el mismo asesor.">Reactivar</button>
