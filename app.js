@@ -310,6 +310,7 @@ function renderEmpresas() {
         <button class="btn btn-chico" data-lic="${e.emp}">+ Licencia</button>
         <button class="btn btn-chico" data-admlin="${e.emp}">Línea del administrador</button>
         <button class="btn btn-chico" data-plan="${e.emp}">Editar plan</button>
+        <button class="btn btn-chico btn-tenue" data-eval="${e.emp}">Evaluaciones</button>
         <button class="btn btn-chico btn-tenue" data-ent="${e.emp}">Mensaje de entrega</button>
         <button class="btn btn-chico btn-peligro" data-borrar="${e.emp}">Suspender empresa</button>
       </div>`;
@@ -319,6 +320,7 @@ function renderEmpresas() {
   $$('[data-lic]', cont).forEach(b => b.onclick = () => altaLicencia(b.dataset.lic));
   $$('[data-admlin]', cont).forEach(b => b.onclick = () => altaLineaAdmin(b.dataset.admlin));
   $$('[data-plan]', cont).forEach(b => b.onclick = () => editarPlanEmpresa(b.dataset.plan));
+  $$('[data-eval]', cont).forEach(b => b.onclick = () => verEvaluaciones(b.dataset.eval));
   $$('[data-ent]', cont).forEach(b => b.onclick = () => verEntrega(b.dataset.ent));
   $$('[data-borrar]', cont).forEach(b => b.onclick = async () => {
     const ok = await confirmar('Suspender empresa', `¿Suspender <b>${b.dataset.borrar}</b>? Esto revoca su acceso administrativo.`);
@@ -377,6 +379,31 @@ async function editarPlanEmpresa(emp) {
   if (cupo) body.cupo = Number(cupo); if (meses) body.meses_por_licencia = Number(meses); if (venc) body.vencimiento = venc;
   try { await api('empresa', body); toast('Plan actualizado para ' + emp + '.'); cargarEmpresas(); } catch (e) { toast('Error: ' + e.message); }
 }
+
+async function verEvaluaciones(emp) {
+  try {
+    const r = await api('eval_lista', { emp }); const rows = r.evaluaciones || [];
+    const cuerpo = rows.length ? rows.map(r => {
+      const lic = r.licencias || {};
+      return `<div class="tj" style="margin-bottom:8px;"><h3>${lic.usuario || lic.legacy_id || r.licencia_id}</h3>
+        <div class="fila"><span>Número informado</span><b>+${r.numero_informado || '—'}</b></div>
+        <div class="fila"><span>Actualizado</span><b>${fecha(r.actualizado_en)}</b></div>
+        <pre style="white-space:pre-wrap; font-size:.72rem; margin:6px 0 0; color:var(--tenue);">${esc(JSON.stringify(r.datos, null, 2))}</pre>
+        <div class="tj-acciones"><button class="btn btn-chico btn-peligro" data-evalborrar="${r.licencia_id}">Borrar evaluación</button></div>
+      </div>`;
+    }).join('') : '<p class="estado-carga">Sin evaluaciones todavía (se generan automáticamente cada hora por línea conectada).</p>';
+    // Se muestra directo (sin pasar por confirmar()) para poder conectar "Borrar evaluación" mientras el cuadro está abierto.
+    $('#modalTitulo').textContent = 'Evaluaciones — ' + emp;
+    $('#modalCuerpo').innerHTML = cuerpo;
+    $('#modal').classList.remove('oculto');
+    $('#modalCancelar').onclick = () => $('#modal').classList.add('oculto');
+    $('#modalConfirmar').onclick = () => $('#modal').classList.add('oculto');
+    $$('[data-evalborrar]', $('#modalCuerpo')).forEach(b => b.onclick = async () => {
+      try { await api('eval_borrar', { licencia_id: b.dataset.evalborrar }); toast('Evaluación borrada.'); b.closest('.tj').remove(); } catch (e) { toast('Error: ' + e.message); }
+    });
+  } catch (e) { toast('Error: ' + e.message); }
+}
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 async function altaLineaAdmin(emp) {
   const ok = await confirmar('Línea del administrador — ' + emp, `
@@ -445,7 +472,10 @@ function renderLicencias() {
           <button class="btn btn-chico" data-react="${l.id}">Reactivar</button>
           <button class="btn btn-chico btn-peligro" data-rev="${l.id}">Revocar</button>
           <button class="btn btn-chico btn-tenue" data-reini="${l.id}">Reiniciar prueba</button>
+          <button class="btn btn-chico btn-tenue" data-unreg="${l.id}">Quitar secreto</button>
           ${l.p ? `<button class="btn btn-chico btn-tenue" data-bloq="${l.p}">Bloquear línea</button>` : ''}
+          ${l.p ? `<button class="btn btn-chico btn-tenue" data-desbloq="${l.p}">Desbloquear línea</button>` : ''}
+          ${l.p ? `<button class="btn btn-chico btn-tenue" data-libera="${l.p}">Liberar puesto</button>` : ''}
         </div>`;
       cont.appendChild(div);
     });
@@ -457,10 +487,25 @@ function renderLicencias() {
     if (!ok) return;
     try { await api('reiniciar_prueba', { id: b.dataset.reini }); toast('Prueba reiniciada.'); } catch (e) { toast('Error: ' + e.message); }
   });
+  $$('[data-unreg]', cont).forEach(b => b.onclick = async () => {
+    const ok = await confirmar('Quitar secreto', '¿Quitar el secreto de esta licencia? El asesor tendrá que activarla de nuevo con un código nuevo.');
+    if (!ok) return;
+    try { await api('unreg', { id: b.dataset.unreg }); toast('Secreto quitado.'); cargarLicencias(); } catch (e) { toast('Error: ' + e.message); }
+  });
   $$('[data-bloq]', cont).forEach(b => b.onclick = async () => {
     const ok = await confirmar('Bloquear línea', `¿Bloquear la línea <b>+${b.dataset.bloq}</b>? Deja de funcionar aunque se reinstale.`);
     if (!ok) return;
     try { await api('bloquearLinea', { l: b.dataset.bloq }); toast('Línea bloqueada.'); } catch (e) { toast('Error: ' + e.message); }
+  });
+  $$('[data-desbloq]', cont).forEach(b => b.onclick = async () => {
+    const ok = await confirmar('Desbloquear línea', `¿Desbloquear la línea <b>+${b.dataset.desbloq}</b>?`);
+    if (!ok) return;
+    try { await api('desbloquearLinea', { l: b.dataset.desbloq }); toast('Línea desbloqueada.'); } catch (e) { toast('Error: ' + e.message); }
+  });
+  $$('[data-libera]', cont).forEach(b => b.onclick = async () => {
+    const ok = await confirmar('Liberar puesto', `¿Liberar el puesto de la línea <b>+${b.dataset.libera}</b>? No bloquea la instalación, solo libera el cupo para dárselo a otra línea.`);
+    if (!ok) return;
+    try { await api('libera', { l: b.dataset.libera }); toast('Puesto liberado.'); } catch (e) { toast('Error: ' + e.message); }
   });
 }
 async function accionLicencia(accion, id, peligroso) {
