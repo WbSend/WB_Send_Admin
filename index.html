@@ -14,7 +14,7 @@
 <meta name="color-scheme" content="light dark">
 <title>WB_Send · Panel administrador</title>
 <link rel="icon" type="image/png" href="img/favicon.png">
-<link rel="stylesheet" href="style.css?v=461">
+<link rel="stylesheet" href="style.css?v=462">
 <script>
 (function(){
   var p = localStorage.getItem('wba_tema') || 'auto';
@@ -69,6 +69,7 @@
       <button data-tab="empresas" class="tab activo">Empresas</button>
       <button data-tab="solicitudes" class="tab">Solicitudes</button>
       <button data-tab="licencias" class="tab">Licencias</button>
+      <button data-tab="licenciasFree" class="tab">Licencias Free</button>
       <button data-tab="errores" class="tab">Errores</button>
       <button data-tab="instaladores" class="tab">Instaladores</button>
       <button data-tab="planes" class="tab">Planes</button>
@@ -99,6 +100,15 @@
         <span id="licenciasEstado" class="estado-carga"></span>
       </div>
       <div id="licenciasLista" class="lista-tarjetas"></div>
+    </section>
+
+    <section id="vistaLicenciasFree" class="vista oculto">
+      <div class="barra-vista">
+        <h2>Licencias Free</h2>
+        <span id="licenciasFreeEstado" class="estado-carga"></span>
+      </div>
+      <p class="sm mut" style="margin:0 0 10px">Números que se conectaron sin ninguna licencia creada (versión gratuita). Nunca se mezclan con las empresas o licencias de pago. En cuanto a un número se le crea una licencia real, desaparece de aquí solo.</p>
+      <div id="licenciasFreeLista" class="lista-tarjetas"></div>
     </section>
 
     <section id="vistaErrores" class="vista oculto">
@@ -250,6 +260,6 @@
   <div id="toast" class="toast oculto"></div>
 </div>
 
-<script src="app.js?v=461"></script>
+<script src="app.js?v=462"></script>
 </body>
 </html>

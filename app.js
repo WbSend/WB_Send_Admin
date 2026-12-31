@@ -225,6 +225,29 @@ async function cargarTodo() {
   cargarInstaladores();
   cargarSolicitudes();
   cargarAvisoEstado();
+  cargarLicenciasFree();
+}
+
+// ---------- Licencias Free (números conectados sin ninguna licencia creada) ----------
+async function cargarLicenciasFree() {
+  try {
+    const r = await api('list_free');
+    const rows = r.rows || [];
+    $('#licenciasFreeEstado').textContent = rows.length + (rows.length === 1 ? ' número' : ' números') + ' en versión gratuita';
+    const cont = $('#licenciasFreeLista'); cont.innerHTML = '';
+    rows.forEach(l => {
+      const div = document.createElement('div'); div.className = 'tj';
+      div.innerHTML = `
+        <h3>${l.n ? esc(l.n) : (l.p ? '+' + esc(l.p) : 'Sin nombre')}</h3>
+        <div class="fila"><span>Número</span><b>${l.p ? '+' + esc(l.p) : '—'}</b></div>
+        <div class="fila"><span>Versión</span><b>${l.v ? esc(l.v) : '—'}</b></div>
+        <div class="fila"><span>Primera conexión</span><b>${fecha(l.first)}</b></div>
+        <div class="fila"><span>Última conexión</span><b>${fecha(l.last)}</b></div>
+        <div class="fila"><span>Veces visto</span><b>${l.c || 1}</b></div>`;
+      cont.appendChild(div);
+    });
+    if (!rows.length) cont.innerHTML = '<p class="sm mut">No hay números en versión gratuita por ahora.</p>';
+  } catch (e) { $('#licenciasFreeEstado').textContent = 'Error: ' + e.message; }
 }
 
 // ---------- Solicitudes (activación de número nuevo, cambio de número, baja, módulo) ----------
@@ -378,12 +401,18 @@ function renderEmpresas() {
   $$('[data-borrar]', cont).forEach(b => b.onclick = async () => {
     if (b.textContent.trim() === 'Ya dada de baja') { toast('Esta empresa ya está dada de baja.'); return; }
     const ok = await confirmar('Eliminar empresa', `
-      <p>Vas a dar de baja total <b>${esc(b.dataset.borrar)}</b>: se revoca su certificado y sus licencias quedan sin efecto (liberando sus puestos). No se puede deshacer desde aquí.</p>
-      <label>Días de prueba gratuita que se les deja a sus usuarios (0 = ninguno)<input id="fBorrarDias" type="text" value="0"></label>`);
+      <p>Vas a dar de baja total <b>${esc(b.dataset.borrar)}</b>: se revoca su certificado y sus licencias quedan sin efecto (liberando sus puestos).</p>
+      <label>Días de prueba gratuita que se les deja a sus usuarios (0 = ninguno; si no les dejas días, quedan bloqueados para volver a usar la versión gratuita)<input id="fBorrarDias" type="text" value="0"></label>
+      <label><input id="fBorrarRegistro" type="checkbox" checked> Dejar un registro histórico (suspendida, visible en la lista)</label>
+      <p class="sm mut" style="margin:4px 0 0">Si desmarcas esto, se borra TODO de la base (la empresa y sus licencias): no queda listada en ningún lado. No se puede deshacer.</p>`);
     if (!ok) return;
     const dias = Math.max(0, Math.min(365, parseInt($('#fBorrarDias') ? $('#fBorrarDias').value : 0, 10) || 0));
-    try { await api('emp_borrar', { emp: b.dataset.borrar, dias }); toast('Empresa dada de baja' + (dias ? ' (' + dias + ' días de prueba para sus usuarios)' : '') + '.'); cargarEmpresas(); }
-    catch (e) { toast('Error: ' + e.message); }
+    const dejar_registro = $('#fBorrarRegistro') ? $('#fBorrarRegistro').checked : true;
+    try {
+      const r = await api('emp_borrar', { emp: b.dataset.borrar, dias, dejar_registro });
+      toast((r.borradoTotal ? 'Empresa y licencias borradas por completo' : 'Empresa dada de baja') + (dias ? ' (' + dias + ' días de prueba para sus usuarios)' : '') + '.');
+      cargarEmpresas();
+    } catch (e) { toast('Error: ' + e.message); }
   });
 }
 $('#btnEmpNueva').onclick = async () => {
@@ -554,13 +583,17 @@ function renderLicencias() {
   $$('[data-rev]', cont).forEach(b => b.onclick = () => accionLicencia('revocar', b.dataset.rev, true));
   $$('[data-elim]', cont).forEach(b => b.onclick = async () => {
     const ok = await confirmar('Eliminar licencia (baja total)', `
-      <p>Vas a dar de baja total la licencia <b>${esc(b.dataset.elim)}</b>: se revoca el acceso, se libera su puesto y se borra su secreto. El asesor NO podrá reconectarse solo; necesitará una activación nueva.</p>
-      <label>Días de prueba gratuita que se le dejan (0 = ninguno; si no le dejas días, queda bloqueado para volver a usar la prueba gratuita)<input id="fElimDias" type="text" value="0"></label>`);
+      <p>Vas a dar de baja total la licencia <b>${esc(b.dataset.elim)}</b>: se revoca el acceso y se libera su puesto. El asesor NO podrá reconectarse solo; necesitará una activación nueva.</p>
+      <label>Días de prueba gratuita que se le dejan (0 = ninguno; si no le dejas días, queda bloqueado para volver a usar la versión gratuita)<input id="fElimDias" type="text" value="0"></label>
+      <label><input id="fElimRegistro" type="checkbox" checked> Dejar un registro histórico (revocada, visible en la lista)</label>
+      <p class="sm mut" style="margin:4px 0 0">Si desmarcas esto, se borra TODO de la base: deja de aparecer en esta lista. No se puede deshacer.</p>`);
     if (!ok) return;
     const dias = Math.max(0, Math.min(365, parseInt($('#fElimDias') ? $('#fElimDias').value : 0, 10) || 0));
+    const dejar_registro = $('#fElimRegistro') ? $('#fElimRegistro').checked : true;
     try {
-      await api('lic_borrar', { id: b.dataset.elim, dias });
-      toast('Licencia dada de baja por completo' + (dias ? ' (' + dias + ' días de prueba)' : '') + '.'); cargarLicencias();
+      const r = await api('lic_borrar', { id: b.dataset.elim, dias, dejar_registro });
+      toast((r.borradoTotal ? 'Licencia borrada por completo' : 'Licencia dada de baja') + (dias ? ' (' + dias + ' días de prueba)' : '') + '.');
+      cargarLicencias();
     } catch (e) { toast('Error: ' + e.message); }
   });
   $$('[data-reini]', cont).forEach(b => b.onclick = async () => {
