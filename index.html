@@ -11,7 +11,7 @@
 <meta http-equiv="Expires" content="0">
 <title>WB_Send · Panel administrador</title>
 <link rel="icon" type="image/png" href="img/favicon.png">
-<link rel="stylesheet" href="style.css?v=454">
+<link rel="stylesheet" href="style.css?v=455">
 <script>
 (function(){
   var p = localStorage.getItem('wba_tema') || 'auto';
@@ -29,11 +29,13 @@
     <p class="sub">Panel administrador (en línea)</p>
 
     <div id="loginUsuario">
+      <!-- 5.99.455 · readonly hasta el primer foco + autocomplete="off": evita que el navegador
+           rellene solo el usuario/contraseña guardados; además app.js los vuelve a vaciar al cargar. -->
       <label>Usuario
-        <input id="inUsuario" type="text" autocomplete="username" placeholder="admin">
+        <input id="inUsuario" type="text" autocomplete="off" readonly placeholder="admin">
       </label>
       <label>Contraseña
-        <div class="campo-clave"><input id="inClave" type="password" autocomplete="current-password" placeholder="Tu contraseña"><button type="button" class="btn-ojo" data-ojo="inClave" aria-label="Mostrar contraseña">👁</button></div>
+        <div class="campo-clave"><input id="inClave" type="password" autocomplete="off" readonly placeholder="Tu contraseña"><button type="button" class="btn-ojo" data-ojo="inClave" aria-label="Mostrar contraseña">👁</button></div>
       </label>
       <label class="chk">
         <input id="inRemember" type="checkbox"> Recordar en este navegador
@@ -245,6 +247,6 @@
   <div id="toast" class="toast oculto"></div>
 </div>
 
-<script src="app.js?v=454"></script>
+<script src="app.js?v=455"></script>
 </body>
 </html>
