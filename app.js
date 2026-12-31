@@ -403,6 +403,7 @@ function renderEmpresas() {
         <button class="btn btn-chico btn-tenue" data-iagcemp="${e.emp}">IA / Google (empresa)</button>
         <button class="btn btn-chico btn-tenue" data-eval="${e.emp}">Evaluaciones</button>
         <button class="btn btn-chico btn-tenue" data-ent="${e.emp}">Mensaje de entrega</button>
+        <button class="btn btn-chico btn-tenue" data-rev="${e.emp}" title="Bloquea (o desbloquea) de un golpe TODAS las líneas activas de esta empresa, sin tocar sus licencias ni su cupo. Se revierte con «Reactivar».">${baja ? 'Reactivar empresa' : 'Suspender empresa'}</button>
         <button class="btn btn-chico btn-peligro" data-borrar="${e.emp}" title="Baja total: revoca certificado y licencias (liberando sus puestos), y permite dejar días de prueba gratuita para sus usuarios. También funciona si ya estaba dada de baja, para borrarla del todo.">${baja ? 'Eliminar definitivamente' : 'Eliminar empresa'}</button>
       </div>`;
     cont.appendChild(div);
@@ -419,6 +420,22 @@ function renderEmpresas() {
   });
   $$('[data-eval]', cont).forEach(b => b.onclick = () => verEvaluaciones(b.dataset.eval));
   $$('[data-ent]', cont).forEach(b => b.onclick = () => verEntrega(b.dataset.ent));
+  $$('[data-rev]', cont).forEach(b => b.onclick = async () => {
+    const emp = b.dataset.rev;
+    const estaSuspendida = EMPRESAS.find(e => e.emp === emp)?.estado !== 'activa';
+    const on = !estaSuspendida; // on=true → vamos a suspender; on=false → vamos a reactivar
+    const ok = await confirmar(on ? 'Suspender empresa' : 'Reactivar empresa', on
+      ? `<p>Vas a suspender <b>${esc(emp)}</b>: se bloquean de un golpe TODAS sus líneas activas (dejan de poder usar WB_Send hasta que reactives). Sus licencias y su cupo NO se tocan: esto es reversible con «Reactivar».</p>
+         <label>Mensaje que verán sus usuarios bloqueados (opcional)<input id="fRevMsg" type="text" placeholder="Esta empresa fue suspendida. Contacta a tu proveedor."></label>`
+      : `<p>Vas a reactivar <b>${esc(emp)}</b>: se desbloquean sus líneas activas. Si alguna licencia fue eliminada aparte (con «Eliminar empresa»/«Eliminar licencia»), esto NO la restaura: solo quita el bloqueo de suspensión.</p>`);
+    if (!ok) return;
+    const msg = on && $('#fRevMsg') ? $('#fRevMsg').value.trim() : '';
+    try {
+      const r = await api('emp_rev', { emp, on, msg });
+      toast((on ? 'Empresa suspendida' : 'Empresa reactivada') + ': ' + r.lineas + ' línea(s)' + (r.fallidas && r.fallidas.length ? ', ' + r.fallidas.length + ' con error' : '') + '.');
+      cargarEmpresas();
+    } catch (e) { toast('Error: ' + e.message); }
+  });
   $$('[data-borrar]', cont).forEach(b => b.onclick = async () => {
     const yaDeBaja = EMPRESAS.find(e => e.emp === b.dataset.borrar)?.estado !== 'activa';
     const ok = await confirmar('Eliminar empresa', `
