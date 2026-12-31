@@ -709,16 +709,27 @@ function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;
 // 5.99.471 · separador de miles: formatea un número para mostrarlo (1234567 -> "1.234.567") y lo
 // vuelve a leer como número plano al guardar (quita puntos/espacios). No cambia nunca el valor real
 // guardado en la base, solo cómo se ve mientras se escribe.
-function fmtMiles(n) { n = Number(n) || 0; return n.toLocaleString('es-CO', { maximumFractionDigits: 2 }); }
-function leerMiles(s) { s = String(s ?? '').replace(/[.\s]/g, '').replace(',', '.'); return Number(s) || 0; }
-function conSeparadorMiles(input) {
-  // al escribir: deja escribir libre, pero si hay más de 3 dígitos seguidos los separa con puntos
+// 5.99.472 · sin decimales (el costo de licencia siempre es un número entero): se descarta cualquier
+// coma/punto que el usuario escriba, nunca se interpretan como decimales.
+function fmtMiles(n) { n = Math.round(Number(n) || 0); return n.toLocaleString('es-CO', { maximumFractionDigits: 0 }); }
+function leerMiles(s) { return Number(String(s ?? '').replace(/\D/g, '')) || 0; }
+const SIMBOLO_MONEDA = { USD: '$', COP: '$', EUR: '€', MXN: '$', ARS: '$', CLP: '$', PEN: 'S/', BRL: 'R$' };
+function conSeparadorMiles(input, elSimbolo, elMoneda) {
+  // al escribir: deja escribir libre (solo dígitos), y en cada tecla reformatea con puntos de miles
   input.addEventListener('input', () => {
     const cursorAlFinal = input.selectionStart === input.value.length;
     const crudo = leerMiles(input.value);
     input.value = crudo ? fmtMiles(crudo) : '';
     if (cursorAlFinal) input.setSelectionRange(input.value.length, input.value.length);
   });
+  // al enfocar con un valor ya puesto (ej. "0" o un costo anterior): selecciona todo, para que la
+  // primera tecla que escriba reemplace el valor completo en vez de agregarse al final
+  input.addEventListener('focus', () => input.select());
+  if (elSimbolo && elMoneda) {
+    const actualizarSimbolo = () => { elSimbolo.textContent = SIMBOLO_MONEDA[elMoneda.value] || elMoneda.value; };
+    actualizarSimbolo();
+    elMoneda.addEventListener('change', actualizarSimbolo);
+  }
 }
 // 5.99.464 · normaliza texto (sin tildes/mayúsculas) y deja solo dígitos, para que los buscadores de
 // Licencias / Licencias Free encuentren un número aunque lo escriban con +, espacios o sin el indicativo.
@@ -938,9 +949,10 @@ function renderPlanEditor() {
       <label>Clave interna<input id="pClave" type="text" value="${planEditKey}" disabled></label>
       <label>Nombre visible<input id="pLabel" type="text" value="${p.label || ''}"></label>
       <label>Meses por licencia<input id="pMonths" type="text" value="${p.months || 1}"></label>
-      <label>Costo de licencia<div class="row" style="display:flex; gap:6px;">
+      <label>Costo de licencia<div class="row" style="display:flex; gap:6px; align-items:center;">
         <select id="pMoneda" style="width:90px;">${MONEDAS.map(m => `<option ${((p.moneda || 'USD') === m) ? 'selected' : ''}>${m}</option>`).join('')}</select>
-        <input id="pCosto" type="text" inputmode="decimal" value="${fmtMiles(p.costoUSD != null ? p.costoUSD : 0)}" style="flex:1;">
+        <span id="pCostoSimbolo" style="font-weight:600; opacity:.75;"></span>
+        <input id="pCosto" type="text" inputmode="numeric" value="${fmtMiles(p.costoUSD != null ? p.costoUSD : 0)}" style="flex:1;">
       </div></label>
     </div>
     <label class="chk" style="margin-top:10px;" title="Si lo apagas, el plan sigue existiendo y las empresas que ya lo tengan no se afectan; solo deja de aparecer para asignarlo a empresas nuevas.">
@@ -955,7 +967,7 @@ function renderPlanEditor() {
       <button class="btn btn-chico btn-peligro" id="btnPlanBorrar">Borrar plan</button>
     </div>
     <div class="nota" id="planMsg"></div>`;
-  conSeparadorMiles($('#pCosto'));
+  conSeparadorMiles($('#pCosto'), $('#pCostoSimbolo'), $('#pMoneda'));
   $('#btnPlanGuardar').onclick = async () => {
     const offs = $$('[data-mod]', ed).filter(c => !c.checked).map(c => c.dataset.mod);
     PLANES[planEditKey] = { label: $('#pLabel').value.trim() || planEditKey, months: Number($('#pMonths').value) || 1, moneda: $('#pMoneda').value, costoUSD: leerMiles($('#pCosto').value), x: offs, activo: $('#pActivo').checked };
