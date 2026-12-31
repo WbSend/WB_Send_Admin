@@ -105,9 +105,12 @@ input[type=password]:focus,input[type=text]:focus,select:focus,textarea:focus{
 .tab-mas-btn{display:flex; align-items:center; gap:4px;}
 .tab-mas-btn.activo{background:var(--priS); color:var(--pri); font-weight:700;}
 .tab-mas-panel{
-  position:absolute; top:calc(100% + 6px); right:0; background:var(--panel); border:1px solid var(--borde);
+  /* 5.99.470 · position:fixed (antes absolute): con el body en overflow-x:hidden, un desplegable
+     absoluto dentro de la barra superior (position:sticky) quedaba recortado en iPhone/Safari aunque
+     la posición calculada fuera correcta. JS (posicionarFlotante) le pone top/left en cada apertura. */
+  position:fixed; background:var(--panel); border:1px solid var(--borde);
   border-radius:11px; box-shadow:var(--sombra-chica); padding:6px; display:flex; flex-direction:column; gap:2px;
-  min-width:160px; z-index:30;
+  min-width:160px; max-width:calc(100vw - 24px); z-index:30;
 }
 .tab-mas-panel .tab{text-align:left; width:100%;}
 
@@ -116,7 +119,9 @@ input[type=password]:focus,input[type=text]:focus,select:focus,textarea:focus{
 .btn-campana:hover{border-color:color-mix(in srgb, var(--pri) 45%, var(--borde));}
 .campana-badge{position:absolute; top:-6px; right:-6px; background:#e5484d; color:#fff; font-size:.62rem; font-weight:700; line-height:1; border-radius:999px; padding:3px 5px; min-width:16px; text-align:center;}
 .campana-panel{
-  position:absolute; top:calc(100% + 8px); right:0; background:var(--panel); border:1px solid var(--borde);
+  /* 5.99.470 · position:fixed, mismo motivo que .tab-mas-panel (ver esa nota): un desplegable
+     absoluto dentro de la barra superior sticky quedaba recortado en iPhone/Safari. */
+  position:fixed; background:var(--panel); border:1px solid var(--borde);
   border-radius:11px; box-shadow:var(--sombra-chica); width:320px; max-width:calc(100vw - 24px); max-height:70vh;
   overflow-y:auto; z-index:40;
 }
@@ -204,11 +209,8 @@ main{padding:22px 18px 48px; max-width:1180px; margin:0 auto;}
   .tab{padding:8px 11px; font-size:.8rem;}
   main{padding:14px 12px 40px;}
   .lista-tarjetas{grid-template-columns:1fr;}
-  /* 5.99.466 · el botón «Más» queda pegado al borde izquierdo al envolver a su propia línea en móvil;
-     con right:0 (pensado para escritorio, donde queda del lado derecho) el panel se salía por fuera
-     de la pantalla hacia la izquierda, cortando su propio texto. En móvil se ancla por la izquierda
-     y se limita su ancho a lo que quepa en la pantalla. */
-  .tab-mas-panel{left:0; right:auto; max-width:calc(100vw - 24px);}
+  /* 5.99.466 (superada por 5.99.470, que pasó el panel a position:fixed con JS calculando
+     top/left/right en cada apertura — ver posicionarFlotante en app.js) */
   .barra-vista{gap:8px 12px;}
   .barra-vista h2{flex:1 1 auto; min-width:0;}
 }

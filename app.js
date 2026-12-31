@@ -8,6 +8,26 @@ const CONTROL_URL = "https://zflrntuuqqilofvszdbw.supabase.co/functions/v1/contr
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
+// 5.99.470 · ubica un desplegable (position:fixed) justo debajo de su botón, pegado al mismo lado
+// (derecha o izquierda, el que quede más cerca del borde de la pantalla) y sin que se salga por
+// ningún lado. Reemplaza el cálculo por CSS (right:0 / left:0), que se recortaba en iPhone/Safari
+// cuando el botón vivía dentro de la barra superior fija (position:sticky) con el body en
+// overflow-x:hidden.
+function posicionarFlotante(panel, boton) {
+  const r = boton.getBoundingClientRect();
+  const vw = document.documentElement.clientWidth;
+  const margen = 10;
+  panel.style.left = '';
+  panel.style.right = '';
+  panel.style.top = Math.round(r.bottom + 8) + 'px';
+  // ancho real del panel (puede venir oculto; se mide igual, offsetWidth funciona con display:flex/block una vez quitado "oculto")
+  const anchoPanel = panel.offsetWidth || 320;
+  const pegadoDerecha = (vw - r.right) < (r.left - margen) ? false : true; // si hay más espacio a la izquierda del botón que a la derecha, lo ancla por la derecha del botón
+  let left = pegadoDerecha ? r.left : r.right - anchoPanel;
+  left = Math.max(margen, Math.min(left, vw - anchoPanel - margen));
+  panel.style.left = Math.round(left) + 'px';
+}
+
 const Auth = {
   token: null,
   cargar() {
@@ -183,7 +203,11 @@ function initTabs() {
     $('#tabMasPanel') && $('#tabMasPanel').classList.add('oculto');
   });
   if ($('#btnTabMas')) {
-    $('#btnTabMas').onclick = (ev) => { ev.stopPropagation(); $('#tabMasPanel').classList.toggle('oculto'); };
+    $('#btnTabMas').onclick = (ev) => {
+      ev.stopPropagation();
+      const panel = $('#tabMasPanel'), abierto = panel.classList.toggle('oculto') === false;
+      if (abierto) posicionarFlotante(panel, $('#btnTabMas'));
+    };
     document.addEventListener('click', (ev) => {
       const panel = $('#tabMasPanel'); if (!panel || panel.classList.contains('oculto')) return;
       if (!$('#tabMas').contains(ev.target)) panel.classList.add('oculto');
@@ -271,7 +295,11 @@ async function cargarCampana() {
     });
   } catch (e) { $('#campanaLista').innerHTML = '<p class="sm mut" style="margin:10px;">Error: ' + esc(e.message) + '</p>'; }
 }
-$('#btnCampana').onclick = (ev) => { ev.stopPropagation(); $('#campanaPanel').classList.toggle('oculto'); };
+$('#btnCampana').onclick = (ev) => {
+  ev.stopPropagation();
+  const panel = $('#campanaPanel'), abierto = panel.classList.toggle('oculto') === false;
+  if (abierto) posicionarFlotante(panel, $('#btnCampana'));
+};
 document.addEventListener('click', (ev) => {
   const cont = $('#campanaCont');
   if (cont && !cont.contains(ev.target)) $('#campanaPanel').classList.add('oculto');
@@ -290,8 +318,8 @@ async function cargarLicenciasFree() {
 function renderLicenciasFree() {
   const filtro = $('#filtroLicFree') ? ($('#filtroLicFree').value || '') : '';
   const rows = LICENCIAS_FREE.filter(l => coincide(filtro, [l.p, l.n]));
+  const cont = $('#licenciasFreeLista'); cont.innerHTML = '';
   {
-    const cont = $('#licenciasFreeLista'); cont.innerHTML = '';
     rows.forEach(l => {
       const div = document.createElement('div'); div.className = 'tj';
       div.innerHTML = `
@@ -300,11 +328,25 @@ function renderLicenciasFree() {
         <div class="fila"><span>Versión</span><b>${l.v ? esc(l.v) : '—'}</b></div>
         <div class="fila"><span>Primera conexión</span><b>${fecha(l.first)}</b></div>
         <div class="fila"><span>Última conexión</span><b>${fecha(l.last)}</b></div>
-        <div class="fila"><span>Veces visto</span><b>${l.c || 1}</b></div>`;
+        <div class="fila"><span>Veces visto</span><b>${l.c || 1}</b></div>
+        <div class="acciones">
+          ${l.p ? `<button class="btn btn-chico btn-tenue" data-freeborrar="${l.p}" title="Quita este número de la lista. Si se vuelve a conectar sin licencia, vuelve a aparecer.">Eliminar del historial</button>` : ''}
+          ${l.p ? `<button class="btn btn-chico btn-peligro" data-freebloq="${l.p}" title="Quita este número de la lista Y le bloquea la versión gratuita para siempre: aunque reinstale, no podrá volver a usar la prueba gratis.">Bloquear prueba gratis</button>` : ''}
+        </div>`;
       cont.appendChild(div);
     });
     if (!rows.length) cont.innerHTML = '<p class="sm mut">' + (filtro ? 'Ningún número coincide con la búsqueda.' : 'No hay números en versión gratuita por ahora.') + '</p>';
   }
+  $$('[data-freeborrar]', cont).forEach(b => b.onclick = async () => {
+    const ok = await confirmar('Eliminar del historial', `¿Quitar el número <b>+${esc(b.dataset.freeborrar)}</b> de «Licencias Free»? Si se conecta otra vez sin licencia, vuelve a aparecer como nuevo.`);
+    if (!ok) return;
+    try { await api('free_borrar', { numero: b.dataset.freeborrar }); toast('Eliminado del historial.'); cargarLicenciasFree(); } catch (e) { toast('Error: ' + e.message); }
+  });
+  $$('[data-freebloq]', cont).forEach(b => b.onclick = async () => {
+    const ok = await confirmar('Bloquear prueba gratis', `¿Bloquear para siempre la versión gratuita del número <b>+${esc(b.dataset.freebloq)}</b>? Aunque reinstale WB_Send, no podrá volver a usarla sin una licencia.`);
+    if (!ok) return;
+    try { await api('free_bloquear', { numero: b.dataset.freebloq }); toast('Número bloqueado y quitado del historial.'); cargarLicenciasFree(); } catch (e) { toast('Error: ' + e.message); }
+  });
 }
 
 // ---------- Solicitudes (activación de número nuevo, cambio de número, baja, módulo) ----------
