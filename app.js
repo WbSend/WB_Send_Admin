@@ -754,7 +754,9 @@ function renderLicencias() {
           <summary>Más acciones</summary>
           <div class="tj-acciones">
             <button class="btn btn-chico btn-tenue" data-reini="${l.id}" title="Olvida el último reporte de esta licencia, para que un asesor pueda repetir su periodo de prueba en este equipo.">Reiniciar prueba</button>
-            <button class="btn btn-chico btn-tenue" data-unreg="${l.id}" title="Quita el secreto con el que esta licencia se identifica sola. El asesor deja de poder reconectarse automáticamente y necesita que le entregues un código de activación nuevo.">Quitar secreto</button>
+            ${l.tipo === 'administrador'
+              ? `<button class="btn btn-chico btn-tenue" data-unreg="${l.id}" data-unreg-admin="1" title="El administrador ya no tiene usuario y clave propios: su acceso depende del mismo secreto de aparejamiento de su dispositivo. Esto lo borra para que tenga que volver a activar esta línea con un código nuevo (úsalo si dice haber perdido el acceso o si va a cambiar de equipo).">Restablecer acceso del administrador</button>`
+              : `<button class="btn btn-chico btn-tenue" data-unreg="${l.id}" title="Quita el secreto con el que esta licencia se identifica sola. El asesor deja de poder reconectarse automáticamente y necesita que le entregues un código de activación nuevo.">Quitar secreto</button>`}
             ${l.p ? `<button class="btn btn-chico btn-tenue" data-bloq="${l.p}" title="Bloquea esta línea de WhatsApp en concreto (por su número), aunque la reinstalen en otro equipo o con otra licencia.">Bloquear línea</button>` : ''}
             ${l.p ? `<button class="btn btn-chico btn-tenue" data-desbloq="${l.p}" title="Quita el bloqueo puesto con «Bloquear línea» para este mismo número.">Desbloquear línea</button>` : ''}
             ${l.p ? `<button class="btn btn-chico btn-tenue" data-libera="${l.p}" title="Libera el puesto contratado de esta línea para dárselo a otra, sin bloquear ni desconectar la instalación actual.">Liberar puesto</button>` : ''}
@@ -788,9 +790,12 @@ function renderLicencias() {
     try { await api('reiniciar_prueba', { id: b.dataset.reini }); toast('Prueba reiniciada.'); } catch (e) { toast('Error: ' + e.message); }
   });
   $$('[data-unreg]', cont).forEach(b => b.onclick = async () => {
-    const ok = await confirmar('Quitar secreto', '¿Quitar el secreto de esta licencia? El asesor tendrá que activarla de nuevo con un código nuevo.');
+    const esAdmin = b.dataset.unregAdmin === '1';
+    const ok = esAdmin
+      ? await confirmar('Restablecer acceso del administrador', '¿Restablecer el acceso de esta línea de administrador? Dejará de poder reconectarse sola; en su próxima conexión le pedirá un código de activación nuevo. Úsalo si perdió el acceso o si va a instalar en un equipo nuevo.')
+      : await confirmar('Quitar secreto', '¿Quitar el secreto de esta licencia? El asesor tendrá que activarla de nuevo con un código nuevo.');
     if (!ok) return;
-    try { await api('unreg', { id: b.dataset.unreg }); toast('Secreto quitado.'); cargarLicencias(); } catch (e) { toast('Error: ' + e.message); }
+    try { await api('unreg', { id: b.dataset.unreg }); toast(esAdmin ? 'Acceso del administrador restablecido.' : 'Secreto quitado.'); cargarLicencias(); } catch (e) { toast('Error: ' + e.message); }
   });
   $$('[data-bloq]', cont).forEach(b => b.onclick = async () => {
     const ok = await confirmar('Bloquear línea', `¿Bloquear la línea <b>+${b.dataset.bloq}</b>? Deja de funcionar aunque se reinstale.`);
