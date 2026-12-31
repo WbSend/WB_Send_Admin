@@ -88,20 +88,6 @@ function initLogin() {
   if (tokGuardado) { mostrarApp(); return; }
   $('#login').classList.remove('oculto');
 
-  // 5.99.455 · El navegador autocompleta usuario/contraseña guardados aunque el campo diga
-  // autocomplete="off". Los campos empiezan "readonly" (así Chrome/Safari no los rellenan) y se
-  // habilitan recién al tocarlos; además se vacían ahora y de nuevo poco después, por si el
-  // navegador ya los había llenado antes de que corriera este script.
-  const vaciarLogin = () => { $('#inUsuario').value = ''; $('#inClave').value = ''; };
-  vaciarLogin();
-  setTimeout(vaciarLogin, 60);
-  setTimeout(vaciarLogin, 400);
-  [['#inUsuario', $('#inUsuario')], ['#inClave', $('#inClave')]].forEach(([, el]) => {
-    const habilitar = () => el.removeAttribute('readonly');
-    el.addEventListener('focus', habilitar, { once: true });
-    el.addEventListener('pointerdown', habilitar, { once: true });
-  });
-
   $('#linkClaveMaestra').onclick = (e) => { e.preventDefault(); $('#loginUsuario').classList.add('oculto'); $('#loginMaestra').classList.remove('oculto'); };
   $('#linkUsuario').onclick = (e) => { e.preventDefault(); $('#loginMaestra').classList.add('oculto'); $('#loginUsuario').classList.remove('oculto'); };
 
