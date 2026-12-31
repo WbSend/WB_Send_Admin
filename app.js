@@ -71,6 +71,39 @@ function confirmar(titulo, cuerpoHtml) {
   });
 }
 
+// 5.99.458 · Interruptor de IA / Google Calendar, por línea o para toda una empresa (recorriendo sus
+// líneas activas con número). Usa el mismo mecanismo firmado ya probado en "Publicar aviso a todos",
+// pero con el alcance de un número puntual en vez de global, así que el efecto es inmediato en cuanto
+// esa línea vuelva a conectarse (no hace falta reinstalar nada).
+async function ajustarIaGc(numeros, etiqueta) {
+  numeros = (numeros || []).filter(Boolean);
+  if (!numeros.length) { toast('No hay ninguna línea con número para ' + etiqueta + '.'); return; }
+  const ok = await confirmar('IA / Google Calendar — ' + etiqueta, `
+    <p class="nota">Afecta a ${numeros.length} línea(s) con número. El cambio llega cuando cada línea vuelva a conectarse (no hace falta reinstalar).</p>
+    <label>Módulo de IA<select id="fIaGcIa">
+      <option value="">No cambiar</option>
+      <option value="on">Habilitada (quitar freno)</option>
+      <option value="off">Forzar apagada</option>
+    </select></label>
+    <label>Google Calendar<select id="fIaGcGc">
+      <option value="">No cambiar</option>
+      <option value="on">Activar</option>
+      <option value="off">Apagar</option>
+    </select></label>
+  `);
+  if (!ok) return;
+  const ia = $('#fIaGcIa').value, gc = $('#fIaGcGc').value;
+  if (!ia && !gc) { toast('No elegiste ningún cambio.'); return; }
+  let fallos = 0;
+  for (const num of numeros) {
+    try {
+      if (ia) await api('ctl_ia', { numero: num, on: ia === 'on' });
+      if (gc) await api('ctl_gc', { numero: num, on: gc === 'on' });
+    } catch (e) { fallos++; }
+  }
+  toast(fallos ? `Listo con errores: ${fallos} de ${numeros.length} línea(s) fallaron.` : `Hecho para ${numeros.length} línea(s).`);
+}
+
 // 5.99.451 · ojo para mostrar/ocultar la contraseña en los campos de clave
 $$('[data-ojo]').forEach(b => {
   b.onclick = () => {
@@ -322,6 +355,7 @@ function renderEmpresas() {
         <button class="btn btn-chico" data-lic="${e.emp}">+ Licencia</button>
         <button class="btn btn-chico" data-admlin="${e.emp}">Línea del administrador</button>
         <button class="btn btn-chico" data-plan="${e.emp}">Editar plan</button>
+        <button class="btn btn-chico btn-tenue" data-iagcemp="${e.emp}">IA / Google (empresa)</button>
         <button class="btn btn-chico btn-tenue" data-eval="${e.emp}">Evaluaciones</button>
         <button class="btn btn-chico btn-tenue" data-ent="${e.emp}">Mensaje de entrega</button>
         <button class="btn btn-chico btn-peligro" data-borrar="${e.emp}">Suspender empresa</button>
@@ -332,6 +366,12 @@ function renderEmpresas() {
   $$('[data-lic]', cont).forEach(b => b.onclick = () => altaLicencia(b.dataset.lic));
   $$('[data-admlin]', cont).forEach(b => b.onclick = () => altaLineaAdmin(b.dataset.admlin));
   $$('[data-plan]', cont).forEach(b => b.onclick = () => editarPlanEmpresa(b.dataset.plan));
+  $$('[data-iagcemp]', cont).forEach(b => b.onclick = async () => {
+    const emp = b.dataset.iagcemp;
+    let lics; try { lics = (await api('emp_lics', { emp })).licencias || []; } catch (e) { toast('Error: ' + e.message); return; }
+    const numeros = lics.map(l => l.numero_informado).filter(Boolean);
+    ajustarIaGc(numeros, 'empresa ' + emp);
+  });
   $$('[data-eval]', cont).forEach(b => b.onclick = () => verEvaluaciones(b.dataset.eval));
   $$('[data-ent]', cont).forEach(b => b.onclick = () => verEntrega(b.dataset.ent));
   $$('[data-borrar]', cont).forEach(b => b.onclick = async () => {
@@ -488,6 +528,7 @@ function renderLicencias() {
           ${l.p ? `<button class="btn btn-chico btn-tenue" data-bloq="${l.p}">Bloquear línea</button>` : ''}
           ${l.p ? `<button class="btn btn-chico btn-tenue" data-desbloq="${l.p}">Desbloquear línea</button>` : ''}
           ${l.p ? `<button class="btn btn-chico btn-tenue" data-libera="${l.p}">Liberar puesto</button>` : ''}
+          ${l.p ? `<button class="btn btn-chico btn-tenue" data-iagc="${l.p}">IA / Google</button>` : ''}
           <button class="btn btn-chico btn-tenue" data-entrega="${l.id}">Estado de entrega</button>
         </div>`;
       cont.appendChild(div);
@@ -520,6 +561,7 @@ function renderLicencias() {
     if (!ok) return;
     try { await api('libera', { l: b.dataset.libera }); toast('Puesto liberado.'); } catch (e) { toast('Error: ' + e.message); }
   });
+  $$('[data-iagc]', cont).forEach(b => b.onclick = () => ajustarIaGc([b.dataset.iagc], 'línea +' + b.dataset.iagc));
   $$('[data-entrega]', cont).forEach(b => b.onclick = async () => {
     try {
       const r = await api('entrega', { id: b.dataset.entrega });
