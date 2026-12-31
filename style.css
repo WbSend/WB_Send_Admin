@@ -27,6 +27,7 @@
 }
 *{box-sizing:border-box;}
 ::selection{background:var(--priS); color:var(--pri);}
+html,body{overflow-x:hidden;} /* 5.99.466 · nunca debe aparecer scroll horizontal: si algo se desborda (p.ej. el panel «Más» en móvil) se recorta en vez de correr toda la página y dejar texto cortado a la izquierda */
 html{scrollbar-color:var(--borde) transparent;}
 ::-webkit-scrollbar{width:9px; height:9px;}
 ::-webkit-scrollbar-thumb{background:var(--borde); border-radius:999px;}
@@ -186,6 +187,13 @@ main{padding:22px 18px 48px; max-width:1180px; margin:0 auto;}
   .tab{padding:8px 11px; font-size:.8rem;}
   main{padding:14px 12px 40px;}
   .lista-tarjetas{grid-template-columns:1fr;}
+  /* 5.99.466 · el botón «Más» queda pegado al borde izquierdo al envolver a su propia línea en móvil;
+     con right:0 (pensado para escritorio, donde queda del lado derecho) el panel se salía por fuera
+     de la pantalla hacia la izquierda, cortando su propio texto. En móvil se ancla por la izquierda
+     y se limita su ancho a lo que quepa en la pantalla. */
+  .tab-mas-panel{left:0; right:auto; max-width:calc(100vw - 24px);}
+  .barra-vista{gap:8px 12px;}
+  .barra-vista h2{flex:1 1 auto; min-width:0;}
 }
 
 /* 5.99.459 · botón "se va llenando" con porcentaje y olas, igual al que ya existía en el panel
