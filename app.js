@@ -71,6 +71,17 @@ function confirmar(titulo, cuerpoHtml) {
   });
 }
 
+// 5.99.451 · ojo para mostrar/ocultar la contraseña en los campos de clave
+$$('[data-ojo]').forEach(b => {
+  b.onclick = () => {
+    const inp = $('#' + b.dataset.ojo);
+    const mostrar = inp.type === 'password';
+    inp.type = mostrar ? 'text' : 'password';
+    b.textContent = mostrar ? '🙈' : '👁';
+    b.setAttribute('aria-label', mostrar ? 'Ocultar contraseña' : 'Mostrar contraseña');
+  };
+});
+
 // ---------- Login ----------
 function initLogin() {
   const tokGuardado = Auth.cargar();
