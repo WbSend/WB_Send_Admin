@@ -27,7 +27,8 @@
 }
 *{box-sizing:border-box;}
 ::selection{background:var(--priS); color:var(--pri);}
-html,body{overflow-x:hidden;} /* 5.99.466 · nunca debe aparecer scroll horizontal: si algo se desborda (p.ej. el panel «Más» en móvil) se recorta en vez de correr toda la página y dejar texto cortado a la izquierda */
+html,body{overflow-x:hidden;}
+html.con-sesion #login{display:none;} /* 5.99.467 · ver nota en index.html: evita el parpadeo de la pantalla de inicio de sesión al recargar con sesión ya iniciada */ /* 5.99.466 · nunca debe aparecer scroll horizontal: si algo se desborda (p.ej. el panel «Más» en móvil) se recorta en vez de correr toda la página y dejar texto cortado a la izquierda */
 html{scrollbar-color:var(--borde) transparent;}
 ::-webkit-scrollbar{width:9px; height:9px;}
 ::-webkit-scrollbar-thumb{background:var(--borde); border-radius:999px;}

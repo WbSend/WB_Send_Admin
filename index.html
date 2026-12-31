@@ -14,12 +14,20 @@
 <meta name="color-scheme" content="light dark">
 <title>WB_Send · Panel administrador</title>
 <link rel="icon" type="image/png" href="img/favicon.png">
-<link rel="stylesheet" href="style.css?v=466">
+<link rel="stylesheet" href="style.css?v=467">
 <script>
 (function(){
   var p = localStorage.getItem('wba_tema') || 'auto';
   var efectivo = p === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'oscuro') : p;
   document.documentElement.setAttribute('data-tema', efectivo);
+  // 5.99.467 · evita el parpadeo de la pantalla de inicio de sesión al recargar con la sesión ya
+  // iniciada: el HTML de #login se pinta visible por defecto (así queda el archivo) ANTES de que
+  // app.js termine de llegar por red y la oculte; en ese hueco a veces se alcanza a ver. Esta misma
+  // comprobación (sessionStorage/localStorage "wba_tok") corre aquí, sincrónica y antes de pintar
+  // nada, así que si ya hay sesión guardada el navegador nunca llega a mostrar #login.
+  if (sessionStorage.getItem('wba_tok') || localStorage.getItem('wba_tok')) {
+    document.documentElement.classList.add('con-sesion');
+  }
 })();
 </script>
 </head>
@@ -105,6 +113,7 @@
         <h2>Licencias</h2>
         <input id="filtroLic" class="filtro" placeholder="Buscar por número, nombre o empresa…">
         <span id="licenciasEstado" class="estado-carga"></span>
+        <button class="btn btn-chico btn-primario" id="btnLicIndividual" style="width:auto; margin:0;">+ Licencia individual</button>
       </div>
       <div id="licenciasLista" class="lista-tarjetas"></div>
     </section>
@@ -268,6 +277,6 @@
   <div id="toast" class="toast oculto"></div>
 </div>
 
-<script src="app.js?v=466"></script>
+<script src="app.js?v=467"></script>
 </body>
 </html>

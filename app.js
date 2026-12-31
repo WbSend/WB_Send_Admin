@@ -394,7 +394,7 @@ function renderEmpresas() {
       <h3>${e.nombre || e.emp} ${baja ? '<span class="badge badge-revocada">dada de baja</span>' : ''}</h3>
       <div class="fila"><span>Código</span><b>${e.emp}</b></div>
       <div class="fila"><span>Asesores activos</span><b>${e.activas} / ${e.lim}</b> ${e.sobreLimite ? '<span class="badge badge-suspendida">sobre cupo</span>' : ''}</div>
-      <div class="fila"><span>Ventana</span><b>${e.vent} días</b></div>
+      <div class="fila"><span>Ventana</span><b>${e.vent === 0 ? 'sin límite' : e.vent + ' días'}</b></div>
       <div class="tj-acciones">
         <button class="btn btn-chico" data-ver="${e.emp}">Ver detalle</button>
         <button class="btn btn-chico" data-lic="${e.emp}">+ Licencia</button>
@@ -459,29 +459,59 @@ function fechaMasMeses(n) {
   const d = new Date(); d.setMonth(d.getMonth() + (Number(n) || 0));
   return d.toISOString().slice(0, 10);
 }
+// 5.99.467 · muestra una fecha guardada como AAAA-MM-DD en formato día/mes/año, para lectura (los
+// campos donde SE ESCRIBE una fecha usan <input type="date">: el navegador ya la muestra y la deja
+// escribir en día/mes/año según el idioma del equipo, y por dentro sigue viajando en AAAA-MM-DD,
+// que es el formato que ya esperan la base de datos y el resto del código).
+function fechaSolo(iso) {
+  if (!iso) return '—';
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso)); if (!m) return iso;
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
+// 5.99.467 · genera el código interno de la empresa automáticamente a partir del Nombre, en vez de
+// pedirle al desarrollador que lo invente: quita acentos/espacios, deja solo letras y números, y le
+// agrega un sufijo aleatorio corto para que nunca choque con uno ya existente (se recalcula contra
+// la lista de empresas ya cargada en EMPRESAS, sin tener que preguntarle al servidor).
+function codigoDesdeNombre(nombre) {
+  const base = String(nombre || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 10) || 'EMP';
+  const usados = new Set((EMPRESAS || []).map(e => e.emp));
+  for (let i = 0; i < 20; i++) {
+    const suf = Math.random().toString(36).slice(2, 6).toUpperCase();
+    const cod = (base + '-' + suf).slice(0, 16);
+    if (!usados.has(cod)) return cod;
+  }
+  return (base + '-' + Date.now().toString(36).toUpperCase()).slice(0, 16);
+}
 $('#btnEmpNueva').onclick = async () => {
   const pk = clavesPlanesOrdenadas().filter(k => PLANES[k].activo !== false);
   const opcionesPlan = `<option value="">— Sin plan (lo asignas después) —</option>` + pk.map(k => `<option value="${k}">${PLANES[k].label || k}</option>`).join('');
   const ok = await confirmar('Nueva empresa', `
-    <label>Código de empresa (3-16 letras/números, sin espacios)<input id="fEmpCod" type="text" maxlength="16"></label>
-    <p class="sm mut" style="margin:-6px 0 6px">Identificador único e interno de la empresa (no lo ve el cliente); une sus licencias, su clave y su certificado.</p>
     <label>Nombre<input id="fEmpNom" type="text" maxlength="120"></label>
+    <label>Código de empresa (automático)<input id="fEmpCod" type="text" maxlength="16" readonly style="opacity:.75" value="${codigoDesdeNombre('')}"></label>
+    <p class="sm mut" style="margin:-6px 0 6px">Identificador único e interno de la empresa (no lo ve el cliente); lo genera el Dashboard solo, a partir del Nombre, y queda listo para usarse apenas confirmes. Une sus licencias, su clave y su certificado.</p>
     <label>Límite de asesores (cupo: cuántas licencias puede repartir esta empresa)<input id="fEmpLim" type="text" value="10"></label>
     <label>Ventana de actividad (días)<input id="fEmpVent" type="text" value="30"></label>
-    <p class="sm mut" style="margin:-6px 0 6px">No es la duración del contrato: es cuántos días sin reportarse debe pasar una línea para contarla como inactiva y liberar su puesto.</p>
+    <p class="sm mut" style="margin:-6px 0 6px">Cuántos días sin reportarse debe pasar una línea para contarla como inactiva y liberar su puesto. <b>0 = sin límite</b> (ninguna línea de esta empresa se libera sola por inactividad).</p>
     <label>Plan<select id="fEmpPlan">${opcionesPlan}</select></label>
-    <label>Vencimiento (AAAA-MM-DD)<input id="fEmpVenc" type="text" placeholder="2027-06-30"></label>
+    <label>Vencimiento<input id="fEmpVenc" type="date"></label>
     <p class="sm mut" style="margin:-6px 0 0">Al elegir un plan se calcula solo (hoy + los meses que dura ese plan); puedes ajustarlo a mano.</p>
   `);
   if (!ok) return;
   const emp = $('#fEmpCod').value.trim();
-  if (!/^[A-Za-z0-9_-]{3,16}$/.test(emp)) { toast('El código de empresa debe tener 3 a 16 letras, números, - o _.'); return; }
-  const body = { emp, nom: $('#fEmpNom').value.trim() || emp, lim: Number($('#fEmpLim').value) || 10, vent: Number($('#fEmpVent').value) || 30 };
+  if (!/^[A-Za-z0-9_-]{3,16}$/.test(emp)) { toast('No se pudo generar un código de empresa válido; escribe un Nombre y vuelve a intentar.'); return; }
+  const body = { emp, nom: $('#fEmpNom').value.trim() || emp, lim: Number($('#fEmpLim').value) || 10, vent: Math.max(0, parseInt($('#fEmpVent').value, 10) || 0) };
   const plan = $('#fEmpPlan').value;
   if (plan) { body.plan = plan; body.plan_etiqueta = PLANES[plan].label || plan; body.modulos_apagados = PLANES[plan].x || []; body.meses_por_licencia = PLANES[plan].months || 1; }
   const venc = $('#fEmpVenc').value.trim(); if (venc) body.vencimiento = venc;
   try { await api('empresa', body); toast('Empresa creada: ' + emp); cargarEmpresas(); } catch (e) { toast('Error: ' + e.message); }
 };
+document.addEventListener('input', (ev) => {
+  // 5.99.467 · recalcula el código automático en vivo mientras se escribe el Nombre en «Nueva empresa»
+  if (ev.target && ev.target.id === 'fEmpNom') {
+    const cod = $('#fEmpCod'); if (cod) cod.value = codigoDesdeNombre(ev.target.value);
+  }
+});
 document.addEventListener('change', (ev) => {
   // 5.99.464 · al elegir el plan en «Nueva empresa», calcula el vencimiento sugerido si el campo está vacío
   if (ev.target && ev.target.id === 'fEmpPlan') {
@@ -506,6 +536,26 @@ async function altaLicencia(emp) {
   try { const r = await api('reg', body); toast('Licencia activada: ' + id); cargarLicencias(); } catch (e) { toast('Error: ' + e.message); }
 }
 
+// 5.99.467 · «Crear licencia individual»: licencia suelta para una sola línea, SIN empresa ni cupo
+// (gap #2 de la auditoría de paridad con el panel Desarrollador de la extensión, opción A: el
+// vencimiento se guarda de verdad en la propia licencia). El ID lo genera el servidor solo.
+$('#btnLicIndividual').onclick = async () => {
+  const ok = await confirmar('Crear licencia individual', `
+    <label>Número de WhatsApp (con indicativo, solo dígitos)<input id="fIndP" type="text" placeholder="573001234567"></label>
+    <label>Duración (meses, 1-12)<input id="fIndMeses" type="text" value="1"></label>
+    <p class="sm mut" style="margin:-6px 0 0">No pertenece a ninguna empresa ni cuenta contra ningún cupo. El ID interno lo genera el Dashboard automáticamente.</p>
+  `);
+  if (!ok) return;
+  const numero = $('#fIndP').value.replace(/\D/g, '');
+  const meses = Math.min(12, Math.max(1, parseInt($('#fIndMeses').value, 10) || 1));
+  if (!numero) { toast('Escribe el número.'); return; }
+  try {
+    const r = await api('lic_individual', { numero, meses });
+    toast('Licencia individual creada: ' + r.id + ' (vence ' + fechaSolo(r.vencimiento) + ')');
+    cargarLicencias();
+  } catch (e) { toast('Error: ' + e.message); }
+};
+
 async function editarPlanEmpresa(emp) {
   let act; try { act = (await api('emp_lics', { emp })).empresa; } catch (e) { toast('Error: ' + e.message); return; }
   // 5.99.459 · un plan apagado no se ofrece para asignarlo de nuevo, salvo que sea el que esta empresa ya tiene
@@ -516,7 +566,7 @@ async function editarPlanEmpresa(emp) {
     <label>Plan<select id="fPEplan">${pk.map(k => `<option value="${k}" ${act.plan === k ? 'selected' : ''}>${PLANES[k].label || k}${PLANES[k].activo === false ? ' (apagado)' : ''}</option>`).join('')}</select></label>
     <label>Cupo (puestos)<input id="fPEcupo" type="text" value="${act.cupo ?? act.limite_asesores ?? ''}"></label>
     <label>Meses por licencia<input id="fPEmeses" type="text" value="${act.meses_por_licencia ?? ''}"></label>
-    <label>Vencimiento (AAAA-MM-DD)<input id="fPEvenc" type="text" value="${act.vencimiento || ''}"></label>
+    <label>Vencimiento<input id="fPEvenc" type="date" value="${act.vencimiento || ''}"></label>
   `);
   if (!ok) return;
   const plan = $('#fPEplan').value, cupo = $('#fPEcupo').value.trim(), meses = $('#fPEmeses').value.trim(), venc = $('#fPEvenc').value.trim();
@@ -592,7 +642,7 @@ async function verEmpresa(emp) {
     await confirmar(E.nombre, `
       <div class="fila"><span>Plan</span><b>${E.plan_etiqueta || E.plan || '—'}</b></div>
       <div class="fila"><span>Cupo</span><b>${E.cupo ?? '—'}</b></div>
-      <div class="fila"><span>Vencimiento</span><b>${E.vencimiento || '—'}</b></div>
+      <div class="fila"><span>Vencimiento</span><b>${fechaSolo(E.vencimiento)}</b></div>
       <hr style="border-color:var(--borde)">
       ${filas || '<p class="estado-carga">Sin líneas.</p>'}
     `);
@@ -622,7 +672,8 @@ function renderLicencias() {
       div.innerHTML = `
         <h3>${l.n || l.id}</h3>
         <div class="fila"><span>Número</span><b>${l.p ? '+' + l.p : '—'}</b></div>
-        <div class="fila"><span>Empresa</span><b>${l.emp || '—'}</b></div>
+        <div class="fila"><span>Empresa</span><b>${l.emp || (l.individual ? 'Ninguna (individual)' : '—')}</b></div>
+        ${l.individual ? `<div class="fila"><span>Vencimiento</span><b>${fechaSolo(l.vencimiento)}</b></div>` : ''}
         <div class="fila"><span>Versión</span><b>${l.v || '—'}</b></div>
         <div class="fila"><span>Última conexión</span><b>${l.last ? fecha(l.last) : 'todavía sin reportar'}</b></div>
         <div class="fila"><span>Estado administrativo</span><span class="badge ${baja ? 'badge-revocada' : 'badge-activa'}">${estadoAdm}</span></div>
