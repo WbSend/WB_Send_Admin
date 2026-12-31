@@ -706,6 +706,20 @@ async function verEvaluaciones(emp) {
   } catch (e) { toast('Error: ' + e.message); }
 }
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+// 5.99.471 · separador de miles: formatea un número para mostrarlo (1234567 -> "1.234.567") y lo
+// vuelve a leer como número plano al guardar (quita puntos/espacios). No cambia nunca el valor real
+// guardado en la base, solo cómo se ve mientras se escribe.
+function fmtMiles(n) { n = Number(n) || 0; return n.toLocaleString('es-CO', { maximumFractionDigits: 2 }); }
+function leerMiles(s) { s = String(s ?? '').replace(/[.\s]/g, '').replace(',', '.'); return Number(s) || 0; }
+function conSeparadorMiles(input) {
+  // al escribir: deja escribir libre, pero si hay más de 3 dígitos seguidos los separa con puntos
+  input.addEventListener('input', () => {
+    const cursorAlFinal = input.selectionStart === input.value.length;
+    const crudo = leerMiles(input.value);
+    input.value = crudo ? fmtMiles(crudo) : '';
+    if (cursorAlFinal) input.setSelectionRange(input.value.length, input.value.length);
+  });
+}
 // 5.99.464 · normaliza texto (sin tildes/mayúsculas) y deja solo dígitos, para que los buscadores de
 // Licencias / Licencias Free encuentren un número aunque lo escriban con +, espacios o sin el indicativo.
 function normTxt(s) { return String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
@@ -926,7 +940,7 @@ function renderPlanEditor() {
       <label>Meses por licencia<input id="pMonths" type="text" value="${p.months || 1}"></label>
       <label>Costo de licencia<div class="row" style="display:flex; gap:6px;">
         <select id="pMoneda" style="width:90px;">${MONEDAS.map(m => `<option ${((p.moneda || 'USD') === m) ? 'selected' : ''}>${m}</option>`).join('')}</select>
-        <input id="pCosto" type="text" value="${p.costoUSD != null ? p.costoUSD : 0}" style="flex:1;">
+        <input id="pCosto" type="text" inputmode="decimal" value="${fmtMiles(p.costoUSD != null ? p.costoUSD : 0)}" style="flex:1;">
       </div></label>
     </div>
     <label class="chk" style="margin-top:10px;" title="Si lo apagas, el plan sigue existiendo y las empresas que ya lo tengan no se afectan; solo deja de aparecer para asignarlo a empresas nuevas.">
@@ -941,9 +955,10 @@ function renderPlanEditor() {
       <button class="btn btn-chico btn-peligro" id="btnPlanBorrar">Borrar plan</button>
     </div>
     <div class="nota" id="planMsg"></div>`;
+  conSeparadorMiles($('#pCosto'));
   $('#btnPlanGuardar').onclick = async () => {
     const offs = $$('[data-mod]', ed).filter(c => !c.checked).map(c => c.dataset.mod);
-    PLANES[planEditKey] = { label: $('#pLabel').value.trim() || planEditKey, months: Number($('#pMonths').value) || 1, moneda: $('#pMoneda').value, costoUSD: Number($('#pCosto').value) || 0, x: offs, activo: $('#pActivo').checked };
+    PLANES[planEditKey] = { label: $('#pLabel').value.trim() || planEditKey, months: Number($('#pMonths').value) || 1, moneda: $('#pMoneda').value, costoUSD: leerMiles($('#pCosto').value), x: offs, activo: $('#pActivo').checked };
     try { await api('planes_set', { planes: PLANES }); $('#planMsg').textContent = '✔ Guardado.'; renderPlanesTabs(); } catch (e) { $('#planMsg').textContent = 'Error: ' + e.message; }
   };
   $('#btnPlanBorrar').onclick = async () => {
