@@ -109,8 +109,10 @@ main{padding:22px 18px 48px; max-width:1180px; margin:0 auto;}
 .sol-col .lista-tarjetas{grid-template-columns:1fr; gap:8px;}
 .sol-col .subt{margin-top:0;}
 
-.mant-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; align-items:start;}
-.mant-grid .tj{max-width:none !important; margin:0 !important;}
+/* 5.99.459 · align-items:stretch (en vez de start) para que todas las tarjetas de una misma fila
+   queden del mismo alto, aunque su contenido sea más corto que el de la tarjeta vecina. */
+.mant-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; align-items:stretch;}
+.mant-grid .tj{max-width:none !important; margin:0 !important; display:flex; flex-direction:column;}
 
 .campo-clave{position:relative; display:block;}
 .campo-clave input{width:100%; padding-right:40px !important; box-sizing:border-box;}
@@ -136,7 +138,16 @@ main{padding:22px 18px 48px; max-width:1180px; margin:0 auto;}
 .badge-activa{background:var(--priS); color:var(--pri);}
 .badge-suspendida{background:var(--ambarS); color:var(--ambar);}
 .badge-revocada,.badge-bloqueada{background:var(--rojoS); color:var(--rojo);}
-.tj-acciones{display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; padding-top:10px; border-top:1px solid var(--borde);}
+.tj-acciones{display:flex; gap:8px 10px; flex-wrap:wrap; margin-top:10px; padding-top:10px; border-top:1px solid var(--borde);}
+/* 5.99.459 · «Más acciones»: agrupa los botones menos usados de una tarjeta de licencia bajo un
+   desplegable, para que las acciones principales (Suspender/Reactivar/Revocar/Eliminar) no queden
+   amontonadas junto a las de uso ocasional. */
+.mas-acciones{margin-top:6px;}
+.mas-acciones summary{cursor:pointer; font-size:.82rem; color:var(--tenue); padding:4px 0; list-style:none; user-select:none;}
+.mas-acciones summary::-webkit-details-marker{display:none;}
+.mas-acciones summary::before{content:'▸ '; display:inline-block; transition:transform .15s;}
+.mas-acciones[open] summary::before{transform:rotate(90deg);}
+.mas-acciones .tj-acciones{border-top:none; margin-top:6px; padding-top:0;}
 
 .card{background:var(--panel); border:1px solid var(--borde); border-radius:14px; padding:16px 18px; box-shadow:var(--sombra-chica);}
 .card h3{margin:0 0 8px; font-size:1rem; font-weight:800;}
@@ -161,3 +172,17 @@ main{padding:22px 18px 48px; max-width:1180px; margin:0 auto;}
   main{padding:14px 12px 40px;}
   .lista-tarjetas{grid-template-columns:1fr;}
 }
+
+/* 5.99.459 · botón "se va llenando" con porcentaje y olas, igual al que ya existía en el panel
+   Desarrollador de la propia extensión (WB_Send) para "Subir y publicar": .wf es el relleno (su
+   ancho --p es el % de avance), con una animación de olas en su borde mientras sube (.on) y un
+   brillo que la recorre; al llegar a 100% (.full) la ola se detiene. */
+.btn.wv{position:relative; overflow:hidden; background:transparent; color:var(--texto); border:1px solid var(--pri); min-width:170px;}
+.btn.wv:disabled{opacity:.55;}
+.btn.wv .wt{position:relative; z-index:2; display:inline-flex; align-items:center; gap:6px; font-weight:700;}
+.btn.wv .wf{position:absolute; left:0; top:0; bottom:0; width:var(--p,0%); background:var(--pri); opacity:.9; z-index:1; transition:width .9s cubic-bezier(.2,.7,.3,1);}
+.btn.wv .wf::after{content:''; position:absolute; top:0; bottom:0; right:-9px; width:10px; background:radial-gradient(circle at 0 50%, var(--pri) 0 8px, transparent 9px) 0 0/10px 14px repeat-y; animation:wvwave .8s linear infinite;}
+.btn.wv:not(.on) .wf::after, .btn.wv.full .wf::after{display:none;}
+.btn.wv.on .wf::before{content:''; position:absolute; inset:0; background:linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); animation:sbsheen 1.4s linear infinite;}
+@keyframes wvwave{from{background-position:0 0;} to{background-position:0 14px;}}
+@keyframes sbsheen{from{transform:translateX(-100%);} to{transform:translateX(100%);}}

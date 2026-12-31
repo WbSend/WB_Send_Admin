@@ -417,10 +417,12 @@ async function altaLicencia(emp) {
 
 async function editarPlanEmpresa(emp) {
   let act; try { act = (await api('emp_lics', { emp })).empresa; } catch (e) { toast('Error: ' + e.message); return; }
-  const pk = Object.keys(PLANES);
-  if (!pk.length) { toast('Primero crea al menos un plan en la pestaña Planes.'); return; }
+  // 5.99.459 · un plan apagado no se ofrece para asignarlo de nuevo, salvo que sea el que esta empresa ya tiene
+  // (así no desaparece de su propia ficha ni la deja sin opción seleccionada).
+  const pk = Object.keys(PLANES).filter(k => PLANES[k].activo !== false || k === act.plan);
+  if (!pk.length) { toast('Primero crea o activa al menos un plan en la pestaña Planes.'); return; }
   const ok = await confirmar('Editar plan — ' + (act.nombre || emp), `
-    <label>Plan<select id="fPEplan">${pk.map(k => `<option value="${k}" ${act.plan === k ? 'selected' : ''}>${PLANES[k].label || k}</option>`).join('')}</select></label>
+    <label>Plan<select id="fPEplan">${pk.map(k => `<option value="${k}" ${act.plan === k ? 'selected' : ''}>${PLANES[k].label || k}${PLANES[k].activo === false ? ' (apagado)' : ''}</option>`).join('')}</select></label>
     <label>Cupo (puestos)<input id="fPEcupo" type="text" value="${act.cupo ?? act.limite_asesores ?? ''}"></label>
     <label>Meses por licencia<input id="fPEmeses" type="text" value="${act.meses_por_licencia ?? ''}"></label>
     <label>Vencimiento (AAAA-MM-DD)<input id="fPEvenc" type="text" value="${act.vencimiento || ''}"></label>
@@ -520,22 +522,37 @@ function renderLicencias() {
         <div class="fila"><span>Última conexión</span><b>${fecha(l.last)}</b></div>
         <div class="fila"><span>Estado</span>${activa ? '<span class="badge badge-activa">activa</span>' : '<span class="badge badge-suspendida">sin conexión reciente</span>'}</div>
         <div class="tj-acciones">
-          <button class="btn btn-chico" data-sus="${l.id}">Suspender</button>
-          <button class="btn btn-chico" data-react="${l.id}">Reactivar</button>
-          <button class="btn btn-chico btn-peligro" data-rev="${l.id}">Revocar</button>
-          <button class="btn btn-chico btn-tenue" data-reini="${l.id}">Reiniciar prueba</button>
-          <button class="btn btn-chico btn-tenue" data-unreg="${l.id}">Quitar secreto</button>
-          ${l.p ? `<button class="btn btn-chico btn-tenue" data-bloq="${l.p}">Bloquear línea</button>` : ''}
-          ${l.p ? `<button class="btn btn-chico btn-tenue" data-desbloq="${l.p}">Desbloquear línea</button>` : ''}
-          ${l.p ? `<button class="btn btn-chico btn-tenue" data-libera="${l.p}">Liberar puesto</button>` : ''}
-          ${l.p ? `<button class="btn btn-chico btn-tenue" data-iagc="${l.p}">IA / Google</button>` : ''}
-          <button class="btn btn-chico btn-tenue" data-entrega="${l.id}">Estado de entrega</button>
-        </div>`;
+          <button class="btn btn-chico" data-sus="${l.id}" title="Pausa la licencia: dentro de pocos minutos deja de funcionar en el equipo del asesor, pero el puesto contratado sigue reservado para él. Se revierte con «Reactivar».">Suspender</button>
+          <button class="btn btn-chico" data-react="${l.id}" title="Deshace una Suspensión o una Revocación: la licencia vuelve a funcionar con el mismo asesor.">Reactivar</button>
+          <button class="btn btn-chico btn-peligro" data-rev="${l.id}" title="Como Suspender, pero además libera el puesto contratado de inmediato, para poder dárselo a otro asesor ya mismo. Se revierte con «Reactivar», pero ese puesto puede estar ocupado por otra persona para entonces.">Revocar</button>
+          <button class="btn btn-chico btn-peligro" data-elim="${l.id}" title="Baja total: revoca el acceso Y borra el secreto de esta licencia, para que no pueda reactivarse sola si alguien conserva una copia vieja instalada. Para que el asesor vuelva a usarla hace falta entregarle una activación nueva.">Eliminar (baja total)</button>
+        </div>
+        <details class="mas-acciones">
+          <summary>Más acciones</summary>
+          <div class="tj-acciones">
+            <button class="btn btn-chico btn-tenue" data-reini="${l.id}" title="Olvida el último reporte de esta licencia, para que un asesor pueda repetir su periodo de prueba en este equipo.">Reiniciar prueba</button>
+            <button class="btn btn-chico btn-tenue" data-unreg="${l.id}" title="Quita el secreto con el que esta licencia se identifica sola. El asesor deja de poder reconectarse automáticamente y necesita que le entregues un código de activación nuevo.">Quitar secreto</button>
+            ${l.p ? `<button class="btn btn-chico btn-tenue" data-bloq="${l.p}" title="Bloquea esta línea de WhatsApp en concreto (por su número), aunque la reinstalen en otro equipo o con otra licencia.">Bloquear línea</button>` : ''}
+            ${l.p ? `<button class="btn btn-chico btn-tenue" data-desbloq="${l.p}" title="Quita el bloqueo puesto con «Bloquear línea» para este mismo número.">Desbloquear línea</button>` : ''}
+            ${l.p ? `<button class="btn btn-chico btn-tenue" data-libera="${l.p}" title="Libera el puesto contratado de esta línea para dárselo a otra, sin bloquear ni desconectar la instalación actual.">Liberar puesto</button>` : ''}
+            ${l.p ? `<button class="btn btn-chico btn-tenue" data-iagc="${l.p}" title="Prende o apaga el módulo de IA o la sincronización con Google Calendar, solo para esta línea.">IA / Google</button>` : ''}
+            <button class="btn btn-chico btn-tenue" data-entrega="${l.id}" title="Muestra si el servicio ya confirmó este cambio y cuándo fue el último reporte de la instalación.">Estado de entrega</button>
+          </div>
+        </details>`;
       cont.appendChild(div);
     });
   $$('[data-sus]', cont).forEach(b => b.onclick = () => accionLicencia('suspender', b.dataset.sus));
   $$('[data-react]', cont).forEach(b => b.onclick = () => accionLicencia('reactivar', b.dataset.react));
   $$('[data-rev]', cont).forEach(b => b.onclick = () => accionLicencia('revocar', b.dataset.rev, true));
+  $$('[data-elim]', cont).forEach(b => b.onclick = async () => {
+    const ok = await confirmar('Eliminar licencia (baja total)', `Vas a dar de baja total la licencia <b>${b.dataset.elim}</b>: se revoca el acceso y se borra su secreto. El asesor NO podrá reconectarse solo; necesitará una activación nueva. ¿Continuar?`);
+    if (!ok) return;
+    try {
+      await api('revocar', { id: b.dataset.elim });
+      await api('unreg', { id: b.dataset.elim });
+      toast('Licencia dada de baja por completo.'); cargarLicencias();
+    } catch (e) { toast('Error: ' + e.message); }
+  });
   $$('[data-reini]', cont).forEach(b => b.onclick = async () => {
     const ok = await confirmar('Reiniciar prueba', '¿Olvidar el último reporte de esta licencia? Se usa para reiniciar el entorno de pruebas de un asesor.');
     if (!ok) return;
@@ -612,7 +629,11 @@ async function cargarPlanes() {
 function renderPlanesTabs() {
   const cont = $('#planesTabs'); cont.innerHTML = '';
   clavesPlanesOrdenadas().forEach(k => {
-    const b = document.createElement('button'); b.className = 'btn-tema' + (k === planEditKey ? ' activo' : ''); b.textContent = PLANES[k].label || k;
+    const inactivo = PLANES[k].activo === false;
+    const b = document.createElement('button'); b.className = 'btn-tema' + (k === planEditKey ? ' activo' : '');
+    b.style.opacity = inactivo ? '.55' : '';
+    b.title = inactivo ? 'Plan desactivado: no aparece para asignarlo a empresas nuevas.' : '';
+    b.textContent = (PLANES[k].label || k) + (inactivo ? ' (apagado)' : '');
     b.onclick = () => { planEditKey = k; renderPlanEditor(); renderPlanesTabs(); };
     cont.appendChild(b);
   });
@@ -632,6 +653,9 @@ function renderPlanEditor() {
         <input id="pCosto" type="text" value="${p.costoUSD != null ? p.costoUSD : 0}" style="flex:1;">
       </div></label>
     </div>
+    <label class="chk" style="margin-top:10px;" title="Si lo apagas, el plan sigue existiendo y las empresas que ya lo tengan no se afectan; solo deja de aparecer para asignarlo a empresas nuevas.">
+      <input type="checkbox" id="pActivo" ${p.activo === false ? '' : 'checked'}> Plan activo (disponible para asignar a empresas)
+    </label>
     <p class="subt" style="margin-top:12px;">Módulos que incluye</p>
     <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:4px 10px;">
       ${MODULOS.map(([mk, ml]) => `<label class="chk" style="margin-bottom:2px;"><input type="checkbox" data-mod="${mk}" ${x.has(mk) ? '' : 'checked'}> ${ml}</label>`).join('')}
@@ -643,7 +667,7 @@ function renderPlanEditor() {
     <div class="nota" id="planMsg"></div>`;
   $('#btnPlanGuardar').onclick = async () => {
     const offs = $$('[data-mod]', ed).filter(c => !c.checked).map(c => c.dataset.mod);
-    PLANES[planEditKey] = { label: $('#pLabel').value.trim() || planEditKey, months: Number($('#pMonths').value) || 1, moneda: $('#pMoneda').value, costoUSD: Number($('#pCosto').value) || 0, x: offs };
+    PLANES[planEditKey] = { label: $('#pLabel').value.trim() || planEditKey, months: Number($('#pMonths').value) || 1, moneda: $('#pMoneda').value, costoUSD: Number($('#pCosto').value) || 0, x: offs, activo: $('#pActivo').checked };
     try { await api('planes_set', { planes: PLANES }); $('#planMsg').textContent = '✔ Guardado.'; renderPlanesTabs(); } catch (e) { $('#planMsg').textContent = 'Error: ' + e.message; }
   };
   $('#btnPlanBorrar').onclick = async () => {
@@ -727,6 +751,12 @@ async function cargarInstaladores() {
     const r = await api('repo_lista');
     const cont = $('#instaladoresLista'); cont.innerHTML = '';
     const files = [...(r.files || [])].sort((a, b) => new Date(b.creado || 0) - new Date(a.creado || 0));
+    // 5.99.459 · aviso de la última versión subida, repetido arriba del todo y en medio de la caja de
+    // subida (mismo dato de la tarjeta de abajo: nombre, tamaño y fecha de publicación).
+    const u = files[0];
+    const txtUltima = u ? `Última versión subida: <b>${esc(u.nombre)}</b> · ${u.bytes ? (u.bytes / 1e6).toFixed(1) + ' MB' : '—'} · publicado ${fecha(u.creado)}` : 'Todavía no se ha subido ningún instalador.';
+    if ($('#repoUltimaTop')) $('#repoUltimaTop').innerHTML = txtUltima;
+    if ($('#repoUltimaMedio')) $('#repoUltimaMedio').innerHTML = txtUltima;
     files.forEach(f => {
       const div = document.createElement('div'); div.className = 'tj';
       div.innerHTML = `
@@ -801,7 +831,17 @@ $('#repoArchivo').addEventListener('change', () => {
   if (m) vIn.value = m[1];
 });
 
-$('#repoSubirBtn').onclick = async () => {
+// 5.99.459 · el botón se va llenando de verde con olas y muestra el % mientras sube (.wv/.wf/.on/.full
+// en style.css), igual al que ya existía en el panel Desarrollador de la extensión. subeFase() actualiza
+// el relleno y el texto sin perder el resto del botón.
+function subeFase(btn, { p, texto, on, full }) {
+  const wf = btn.querySelector('.wf'), wt = btn.querySelector('.wt');
+  if (wf) wf.style.setProperty('--p', Math.max(0, Math.min(100, p || 0)) + '%');
+  if (wt) wt.textContent = texto;
+  btn.classList.toggle('on', !!on);
+  btn.classList.toggle('full', !!full);
+}
+$('#repoSubirBtn').onclick = () => {
   const archivoInput = $('#repoArchivo'), versionInput = $('#repoVersion'), msg = $('#repoSubirMsg');
   const file = archivoInput.files && archivoInput.files[0];
   const version = versionInput.value.trim();
@@ -809,22 +849,33 @@ $('#repoSubirBtn').onclick = async () => {
   if (!file) { msg.textContent = 'Elige el instalador .exe.'; return; }
   if (!/^\d+(\.\d+){1,3}$/.test(version)) { msg.textContent = 'Escribe la versión en formato 5.99.450.'; return; }
   const btn = $('#repoSubirBtn'); btn.disabled = true;
-  try {
-    msg.textContent = 'Preparando subida…';
-    const r = await api('repo_url', { v: version, name: file.name });
-    if (!r.subir_a) { msg.textContent = 'No se pudo preparar la subida: ' + (r.error || 'sin respuesta'); btn.disabled = false; return; }
-    msg.textContent = 'Subiendo ' + file.name + '…';
-    const up = await fetch(r.subir_a, { method: 'PUT', headers: { 'content-type': file.type || 'application/octet-stream' }, body: file });
-    if (!up.ok) { msg.textContent = 'Falló la subida (' + up.status + ').'; btn.disabled = false; return; }
-    msg.textContent = '✔ Publicado como ' + r.nombre;
-    // 5.99.451 · deja listos la versión y el enlace en la caja de "Publicar aviso a todos", para no retipearlos
-    if (!$('#avUv').value.trim()) $('#avUv').value = version;
-    if (!$('#avUu').value.trim() && r.url_publica) $('#avUu').value = r.url_publica;
-    archivoInput.value = ''; versionInput.value = '';
-    cargarInstaladores();
-  } catch (e) {
-    msg.textContent = 'Error: ' + (e && e.message || e);
-  } finally { btn.disabled = false; }
+  subeFase(btn, { p: 4, texto: 'Preparando…', on: true });
+  (async () => {
+    try {
+      const r = await api('repo_url', { v: version, name: file.name });
+      if (!r.subir_a) { msg.textContent = 'No se pudo preparar la subida: ' + (r.error || 'sin respuesta'); subeFase(btn, { p: 0, texto: 'Subir y publicar' }); btn.disabled = false; return; }
+      await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('PUT', r.subir_a);
+        xhr.setRequestHeader('content-type', file.type || 'application/octet-stream');
+        xhr.upload.onprogress = e => { if (e.lengthComputable) subeFase(btn, { p: Math.round(e.loaded * 100 / e.total), texto: 'Subiendo… ' + Math.round(e.loaded * 100 / e.total) + ' %', on: true }); };
+        xhr.onload = () => (xhr.status >= 200 && xhr.status < 300) ? resolve() : reject(new Error('Falló la subida (' + xhr.status + ').'));
+        xhr.onerror = () => reject(new Error('Falló la subida (conexión).'));
+        xhr.send(file);
+      });
+      subeFase(btn, { p: 100, texto: '✔ Publicado', full: true });
+      msg.textContent = '✔ Publicado como ' + r.nombre;
+      // 5.99.451 · deja listos la versión y el enlace en la caja de "Publicar aviso a todos", para no retipearlos
+      if (!$('#avUv').value.trim()) $('#avUv').value = version;
+      if (!$('#avUu').value.trim() && r.url_publica) $('#avUu').value = r.url_publica;
+      archivoInput.value = ''; versionInput.value = '';
+      cargarInstaladores();
+      setTimeout(() => subeFase(btn, { p: 0, texto: 'Subir y publicar' }), 4000);
+    } catch (e) {
+      msg.textContent = 'Error: ' + (e && e.message || e);
+      subeFase(btn, { p: 0, texto: 'Subir y publicar' });
+    } finally { btn.disabled = false; }
+  })();
 };
 
 initLogin();

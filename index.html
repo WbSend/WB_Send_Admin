@@ -14,7 +14,7 @@
 <meta name="color-scheme" content="light dark">
 <title>WB_Send · Panel administrador</title>
 <link rel="icon" type="image/png" href="img/favicon.png">
-<link rel="stylesheet" href="style.css?v=458">
+<link rel="stylesheet" href="style.css?v=460">
 <script>
 (function(){
   var p = localStorage.getItem('wba_tema') || 'auto';
@@ -113,14 +113,16 @@
       <div class="barra-vista">
         <h2>Instaladores publicados</h2>
       </div>
+      <div class="nota" id="repoUltimaTop" style="margin-bottom:10px;"></div>
       <div class="tj tj-ancho" style="margin-bottom:14px;">
         <h3>Subir y publicar</h3>
         <div class="fila-subida">
           <label style="flex:2; min-width:220px;">Archivo (.exe)<input type="file" id="repoArchivo" accept=".exe"></label>
           <label style="flex:1; min-width:160px;">Versión (ej. 5.99.450)<input type="text" id="repoVersion" placeholder="5.99.450"></label>
-          <button class="btn btn-primario" id="repoSubirBtn" style="width:auto; align-self:flex-end;">Subir y publicar</button>
+          <button class="btn wv" id="repoSubirBtn" style="width:auto; align-self:flex-end;"><i class="wf"></i><span class="wt">Subir y publicar</span></button>
         </div>
         <div class="nota" id="repoSubirMsg"></div>
+        <div class="nota" id="repoUltimaMedio" style="margin-top:6px;"></div>
       </div>
       <div class="tj tj-ancho" style="margin-bottom:14px;">
         <h3>Publicar una versión nueva</h3>
@@ -248,6 +250,6 @@
   <div id="toast" class="toast oculto"></div>
 </div>
 
-<script src="app.js?v=458"></script>
+<script src="app.js?v=460"></script>
 </body>
 </html>
