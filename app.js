@@ -46,6 +46,22 @@ const Auth = {
   }
 };
 
+// 5.99.445 · "clave_incorrecta" significa dos cosas distintas según la acción: en "dev_set_login" el
+// servidor la usa a propósito (exige la clave maestra, no la sesión) y ese caso ya se explica solo, con su
+// propio mensaje, en btnSegGuardar; en cualquier otra acción significa que la SESIÓN guardada ya no sirve
+// (token vencido a las 12 h, revocado, o cambiaste de usuario/contraseña en otro lado) — antes eso dejaba al
+// usuario viendo "Clave incorrecta" metido en la pantalla donde estaba (ej. subir un instalador), sin ninguna
+// pista de que debía volver a entrar. Ahora, fuera de esa única excepción, se cierra la sesión sola y se
+// muestra el login con el motivo, en vez del error suelto.
+const ACCIONES_CLAVE_PROPIA = new Set(['dev_set_login']);
+function sesionExpirada() {
+  Auth.salir();
+  const app = $('#app'), login = $('#login');
+  if (app) app.classList.add('oculto');
+  if (login) login.classList.remove('oculto');
+  const err = $('#loginErr');
+  if (err) { err.textContent = 'Tu sesión terminó (dura 12 horas) o ya no es válida. Vuelve a entrar con tu usuario y contraseña.'; err.classList.remove('oculto'); }
+}
 async function api(accion, params = {}) {
   const r = await fetch(CONTROL_URL, {
     method: 'POST',
@@ -56,6 +72,7 @@ async function api(accion, params = {}) {
   try { data = await r.json(); } catch (e) { throw new Error('Respuesta inválida del servicio.'); }
   if (!r.ok || !data || data.ok === false) {
     const msg = (data && data.error) || ('HTTP ' + r.status);
+    if (msg === 'clave_incorrecta' && !ACCIONES_CLAVE_PROPIA.has(accion)) sesionExpirada();
     throw new Error(msg === 'clave_incorrecta' ? 'Clave incorrecta.' : msg);
   }
   return data;
