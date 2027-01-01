@@ -220,6 +220,7 @@ function initTabs() {
   initMantenimiento();
   $('#filtroLic').addEventListener('input', renderLicencias);
   if ($('#filtroLicFree')) $('#filtroLicFree').addEventListener('input', renderLicenciasFree);
+  if ($('#filtroGoogle')) $('#filtroGoogle').addEventListener('input', renderGoogle);
   $('#btnSegGuardar').onclick = async () => {
     const usuario = $('#segUsuario').value.trim(), clave = $('#segClave').value;
     $('#segMsg').textContent = '';
@@ -292,6 +293,7 @@ async function cargarTodo() {
   cargarAvisoEstado();
   cargarLicenciasFree();
   cargarCampana();
+  cargarGoogle();
 }
 
 // ---------- Campana de notificaciones ----------
@@ -374,6 +376,46 @@ function renderLicenciasFree() {
     const ok = await confirmar('Bloquear prueba gratis', `¿Bloquear para siempre la versión gratuita del número <b>+${esc(b.dataset.freebloq)}</b>? Aunque reinstale WB_Send, no podrá volver a usarla sin una licencia.`);
     if (!ok) return;
     try { await api('free_bloquear', { numero: b.dataset.freebloq }); toast('Número bloqueado y quitado del historial.'); cargarLicenciasFree(); } catch (e) { toast('Error: ' + e.message); }
+  });
+}
+
+// ---------- Google Calendario / Contactos: listado de conexiones por línea (5.99.477) ----------
+// Antes solo visible en la consola de desarrollador local de la extensión; la sincronía en sí
+// ya corría 100% en Supabase (edge function google-oauth) desde una migración anterior — esto
+// es solo la pantalla para verla y poder revocar una conexión desde el Dashboard.
+let GOOGLE_CONEXIONES = [];
+async function cargarGoogle() {
+  try {
+    const r = await api('google_list');
+    GOOGLE_CONEXIONES = r.conexiones || [];
+    const activas = GOOGLE_CONEXIONES.filter(c => c.activo).length;
+    $('#googleEstado').textContent = activas + (activas === 1 ? ' conexión activa' : ' conexiones activas') + ' de ' + GOOGLE_CONEXIONES.length;
+    renderGoogle();
+  } catch (e) { $('#googleEstado').textContent = 'Error: ' + e.message; }
+}
+function renderGoogle() {
+  const filtro = $('#filtroGoogle') ? ($('#filtroGoogle').value || '') : '';
+  const rows = GOOGLE_CONEXIONES.filter(c => coincide(filtro, [c.correo, c.numero_linea, c.nombre_linea, c.empresa]));
+  const cont = $('#googleLista'); cont.innerHTML = '';
+  rows.forEach(c => {
+    const div = document.createElement('div'); div.className = 'tj';
+    div.innerHTML = `
+      <h3>${esc(c.correo || 'Sin correo')} ${c.activo ? '<span class="badge badge-activa">activa</span>' : '<span class="badge badge-revocada">revocada</span>'}</h3>
+      <div class="fila"><span>Línea</span><b>${c.numero_linea ? '+' + esc(c.numero_linea) : '—'}</b></div>
+      <div class="fila"><span>Nombre</span><b>${c.nombre_linea ? esc(c.nombre_linea) : '—'}</b></div>
+      <div class="fila"><span>Empresa</span><b>${c.empresa ? esc(c.empresa) : '(individual)'}</b></div>
+      <div class="fila"><span>Conectada</span><b>${fecha(c.creado_en)}</b></div>
+      ${c.revocado_en ? `<div class="fila"><span>Revocada</span><b>${fecha(c.revocado_en)}</b></div>` : ''}
+      <div class="acciones">
+        ${c.activo ? `<button class="btn btn-chico btn-peligro" data-grevoke="${c.id}">Revocar conexión</button>` : ''}
+      </div>`;
+    cont.appendChild(div);
+  });
+  if (!rows.length) cont.innerHTML = '<p class="sm mut">' + (filtro ? 'Ninguna conexión coincide con la búsqueda.' : 'Todavía ninguna línea ha conectado su cuenta de Google.') + '</p>';
+  $$('[data-grevoke]', cont).forEach(b => b.onclick = async () => {
+    const ok = await confirmar('Revocar conexión', '¿Revocar esta conexión de Google? La línea dejará de sincronizar Calendario/Contactos hasta que vuelva a conectarse.');
+    if (!ok) return;
+    try { await api('google_revoke', { id: b.dataset.grevoke }); toast('Conexión revocada.'); cargarGoogle(); } catch (e) { toast('Error: ' + e.message); }
   });
 }
 
