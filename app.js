@@ -155,7 +155,16 @@ $$('[data-ojo]').forEach(b => {
 // ---------- Login ----------
 function initLogin() {
   const tokGuardado = Auth.cargar();
-  if (tokGuardado) { mostrarApp(); return; }
+  // 5.99.446 · Antes, con un token guardado, se mostraba la app de una vez y solo se sabía que la
+  // sesión ya no servía cuando algo fallaba más adelante (a veces tardaba, a veces ni se notaba si
+  // esa pantalla no hacía ninguna llamada todavía). Ahora se valida el token contra el servidor ANTES
+  // de mostrar nada: si venció o ya no sirve, se ve el login de inmediato (api() ya dispara
+  // sesionExpirada() sola); si es válido, se entra igual que antes.
+  if (tokGuardado) {
+    $('#login').classList.add('oculto');
+    api('ping').then(() => mostrarApp()).catch(() => {});
+    return;
+  }
   $('#login').classList.remove('oculto');
 
   $('#linkClaveMaestra').onclick = (e) => { e.preventDefault(); $('#loginUsuario').classList.add('oculto'); $('#loginMaestra').classList.remove('oculto'); };
