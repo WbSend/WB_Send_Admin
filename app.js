@@ -1071,10 +1071,10 @@ function renderPlanEditor() {
       <p class="subt" style="margin-top:0;">Días de prueba gratis (global)</p>
       <p class="nota" style="margin-top:0;">Aplica a cualquier instalación sin licencia, en todas partes (0 = sin prueba), con fecha límite de campaña opcional.</p>
       <div class="row wrap" style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap;">
-        ${[0, 3, 7, 15, 30].map(d => `<button type="button" class="btn btn-chico ${String(dActual) === String(d) ? 'btn-primario' : 'btn-tenue'}" data-freetrialpick="${d}">${d ? d + ' días' : 'Sin prueba'}</button>`).join('')}
+        ${[0, 3, 7, 15, 30].map(d => `<button type="button" class="btn btn-chico ${String(dActual) === String(d) ? 'btn-primario' : 'btn-tenue'}" style="width:auto;" data-freetrialpick="${d}">${d ? d + ' días' : 'Sin prueba'}</button>`).join('')}
         <label>Otro<input id="freeTrialDias" type="number" min="0" max="90" value="${dActual || ''}" style="width:80px;"></label>
         <label>Hasta (opcional)<input id="freeTrialHasta" type="date" value="${uActual}"></label>
-        <button type="button" class="btn btn-chico btn-primario" id="btnFreeTrialPub">Publicar días/fecha</button>
+        <button type="button" class="btn btn-chico btn-primario" style="width:auto;" id="btnFreeTrialPub">Publicar días/fecha</button>
       </div>
     </div>`;
   ed.innerHTML = `
