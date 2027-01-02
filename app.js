@@ -102,10 +102,47 @@ function confirmar(titulo, cuerpoHtml) {
     $('#modalTitulo').textContent = titulo;
     $('#modalCuerpo').innerHTML = cuerpoHtml || '';
     $('#modal').classList.remove('oculto');
+    // 5.99.480 · botón genérico "Copiar" para cualquier modal: basta con poner data-copiar="idDelInput"
+    // en un botón y el id de un <input readonly> con el valor a copiar (usado para mostrar claves de conexión).
+    $$('[data-copiar]', $('#modalCuerpo')).forEach(b => {
+      b.onclick = async () => {
+        const inp = document.getElementById(b.dataset.copiar);
+        if (!inp) return;
+        try { await navigator.clipboard.writeText(inp.value); toast('Copiado.'); }
+        catch { inp.select(); toast('Selecciona y copia con Ctrl+C.'); }
+      };
+    });
     const cerrar = ok => { $('#modal').classList.add('oculto'); res(ok); };
     $('#modalCancelar').onclick = () => cerrar(false);
     $('#modalConfirmar').onclick = () => cerrar(true);
   });
+}
+// 5.99.480 · muestra una clave de conexión recién generada, lista para copiar y compartir por WhatsApp.
+function mostrarClave(titulo, clave, contexto) {
+  return confirmar(titulo, `
+    <p>${contexto}</p>
+    <label>Clave de conexión<input id="fClaveGen" type="text" readonly value="${esc(clave)}" style="font-size:1.15em;letter-spacing:.06em;text-align:center;font-weight:600"></label>
+    <button type="button" class="btn btn-chico" data-copiar="fClaveGen">Copiar clave</button>
+    <p class="sm mut" style="margin:8px 0 0">Compártela con el usuario por WhatsApp. En su WB_Send debe pegarla <b>una sola vez</b> para que su línea quede conectada; si no la usa, vence en 7 días (puedes generar otra).</p>
+  `);
+}
+// 5.99.480 · igual que mostrarClave(), pero para varias a la vez (usado al crear una empresa con su
+// línea de administrador y asesores iniciales en un solo paso).
+function mostrarClaves(titulo, lista) {
+  lista = (lista || []).filter(it => it && it.clave);
+  if (!lista.length) return Promise.resolve(true);
+  const filas = lista.map((it, i) => `
+    <div class="fila" style="flex-direction:column;align-items:stretch;gap:4px">
+      <span>${esc(it.titulo)}</span>
+      <div style="display:flex;gap:6px;align-items:center">
+        <input id="fClaveGen${i}" type="text" readonly value="${esc(it.clave)}" style="flex:1;font-weight:600;letter-spacing:.05em;text-align:center">
+        <button type="button" class="btn btn-chico" data-copiar="fClaveGen${i}">Copiar</button>
+      </div>
+    </div>`).join('');
+  return confirmar(titulo, `
+    <p class="sm mut">Comparte cada clave por WhatsApp con la persona correspondiente. En su WB_Send debe pegarla una sola vez para quedar conectado; vence en 7 días si no se usa.</p>
+    ${filas}
+  `);
 }
 
 // 5.99.458 · Interruptor de IA / Google Calendar, por línea o para toda una empresa (recorriendo sus
@@ -660,6 +697,10 @@ function codigoDesdeNombre(nombre) {
 $('#btnEmpNueva').onclick = async () => {
   const pk = clavesPlanesOrdenadas().filter(k => PLANES[k].activo !== false);
   const opcionesPlan = `<option value="">— Sin plan (lo asignas después) —</option>` + pk.map(k => `<option value="${k}">${PLANES[k].label || k}</option>`).join('');
+  // 5.99.480 · la creación ahora SÍ pide de una vez cuál va a ser la línea administradora (y puede
+  // dejar hasta 3 asesores ya cargados, con rol fijo de asesor): antes, crear la empresa no generaba
+  // ninguna licencia y había que acordarse de ir aparte a "Línea del administrador" — el paso que
+  // fallaba en silencio porque además pedía un "Secreto" inventado a mano (ya eliminado).
   const ok = await confirmar('Nueva empresa', `
     <label>Nombre<input id="fEmpNom" type="text" maxlength="120"></label>
     <label>Código de empresa (automático)<input id="fEmpCod" type="text" maxlength="16" readonly style="opacity:.75" value="${codigoDesdeNombre('')}"></label>
@@ -670,6 +711,16 @@ $('#btnEmpNueva').onclick = async () => {
     <label>Plan<select id="fEmpPlan">${opcionesPlan}</select></label>
     <label>Vencimiento<input id="fEmpVenc" type="date"></label>
     <p class="sm mut" style="margin:-6px 0 0">Al elegir un plan se calcula solo (hoy + los meses que dura ese plan); puedes ajustarlo a mano.</p>
+    <hr style="border-color:var(--borde);margin:10px 0">
+    <label>Número de WhatsApp del administrador (rol fijo: Administrador; opcional — déjalo vacío si aún no lo sabes)<input id="fEmpAdmP" type="text" placeholder="573001234567"></label>
+    <p class="sm mut" style="margin:-6px 0 6px">Esta línea queda creada de una vez con rol de Administrador. Si no sabes el número todavía, se genera una clave corta para que él mismo conecte su línea después.</p>
+    <p class="sm mut" style="margin:6px 0 2px"><b>Asesores iniciales (opcional, rol: Asesor)</b> — puedes agregar más después con «+ Licencia» en la ficha de la empresa.</p>
+    <label>Asesor 1 — nombre<input id="fEmpAs1n" type="text" maxlength="120"></label>
+    <label>Asesor 1 — número (opcional)<input id="fEmpAs1p" type="text" placeholder="573001234567"></label>
+    <label>Asesor 2 — nombre<input id="fEmpAs2n" type="text" maxlength="120"></label>
+    <label>Asesor 2 — número (opcional)<input id="fEmpAs2p" type="text" placeholder="573001234567"></label>
+    <label>Asesor 3 — nombre<input id="fEmpAs3n" type="text" maxlength="120"></label>
+    <label>Asesor 3 — número (opcional)<input id="fEmpAs3p" type="text" placeholder="573001234567"></label>
   `);
   if (!ok) return;
   const emp = $('#fEmpCod').value.trim();
@@ -678,7 +729,31 @@ $('#btnEmpNueva').onclick = async () => {
   const plan = $('#fEmpPlan').value;
   if (plan) { body.plan = plan; body.plan_etiqueta = PLANES[plan].label || plan; body.modulos_apagados = PLANES[plan].x || []; body.meses_por_licencia = PLANES[plan].months || 1; }
   const venc = $('#fEmpVenc').value.trim(); if (venc) body.vencimiento = venc;
-  try { await api('empresa', body); toast('Empresa creada: ' + emp); cargarEmpresas(); } catch (e) { toast('Error: ' + e.message); }
+  const admP = $('#fEmpAdmP').value.replace(/\D/g, '');
+  const asesores = [1, 2, 3].map(n => ({
+    nombre: ($('#fEmpAs' + n + 'n').value || '').trim(),
+    p: ($('#fEmpAs' + n + 'p').value || '').replace(/\D/g, ''),
+  })).filter(a => a.nombre);
+  try {
+    await api('empresa', body);
+    const claves = [];
+    try {
+      const rAdm = await api('adm_linea', { emp, p: admP || undefined });
+      if (rAdm.clave) claves.push({ titulo: 'Administrador', clave: rAdm.clave });
+    } catch (e) { toast('Empresa creada, pero la línea de administrador falló: ' + e.message); }
+    for (let i = 0; i < asesores.length; i++) {
+      const a = asesores[i];
+      const id = ('AS-' + emp + '-' + (i + 1)).slice(0, 24);
+      try {
+        const rAs = await api('reg', { id, emp, p: a.p || undefined, nombre: a.nombre });
+        const res = (rAs.resultados || [])[0] || {};
+        if (res.clave) claves.push({ titulo: a.nombre + ' (' + id + ')', clave: res.clave });
+      } catch (e) { toast('Empresa creada, pero "' + a.nombre + '" falló: ' + e.message); }
+    }
+    cargarEmpresas(); cargarLicencias();
+    if (claves.length) await mostrarClaves('Empresa creada: ' + emp, claves);
+    else toast('Empresa creada: ' + emp + '.');
+  } catch (e) { toast('Error: ' + e.message); }
 };
 document.addEventListener('input', (ev) => {
   // 5.99.467 · recalcula el código automático en vivo mientras se escribe el Nombre en «Nueva empresa»
@@ -700,19 +775,23 @@ document.addEventListener('change', (ev) => {
 });
 
 async function altaLicencia(emp) {
+  // 5.99.480 · ya no se inventa ningún "Secreto": si no se sabe el número todavía, se genera sola una
+  // clave de conexión corta para que el asesor la pegue en su WB_Send (acción "parear") y quede activo.
   const ok = await confirmar('Activar licencia para ' + emp, `
-    <label>ID de la licencia (único; usa ADM-… para el administrador)<input id="fLicId" type="text" maxlength="24" placeholder="AS-${emp}-01"></label>
-    <label>Número de WhatsApp (con indicativo, solo dígitos)<input id="fLicP" type="text" placeholder="573001234567"></label>
-    <label>Secreto / clave (déjalo vacío si el asesor activará con clave de empresa)<input id="fLicSec" type="text"></label>
-    <label class="chk"><input id="fLicTrans" type="checkbox"> Activar en modo transición (sin secreto, por unos días)</label>
-    <label>Días de transición (1-30)<input id="fLicDias" type="text" value="7"></label>
+    <label>ID de la licencia (único)<input id="fLicId" type="text" maxlength="24" placeholder="AS-${emp}-01"></label>
+    <label>Número de WhatsApp (opcional; con indicativo, solo dígitos)<input id="fLicP" type="text" placeholder="573001234567"></label>
+    <p class="sm mut" style="margin:-6px 0 0">Si no escribes el número todavía, se genera una clave corta para compartirle al asesor y que él mismo conecte su línea.</p>
   `);
   if (!ok) return;
-  const id = $('#fLicId').value.trim(), p = $('#fLicP').value.replace(/\D/g, ''), sec = $('#fLicSec').value.trim(), trans = $('#fLicTrans').checked, dias = Number($('#fLicDias').value) || 7;
+  const id = $('#fLicId').value.trim(), p = $('#fLicP').value.replace(/\D/g, '');
   if (!/^[A-Za-z0-9_-]{2,24}$/.test(id)) { toast('El ID de licencia no es válido (2 a 24 letras, números, - o _).'); return; }
-  const body = { id, emp, p: p || undefined, sec: sec || undefined };
-  if (!sec) { if (!trans) { toast('Sin secreto: marca "modo transición" o pide el secreto al asesor.'); return; } body.transicion = true; body.hasta = Date.now() + Math.min(30, Math.max(1, dias)) * 86400000; }
-  try { const r = await api('reg', body); toast('Licencia activada: ' + id); cargarLicencias(); } catch (e) { toast('Error: ' + e.message); }
+  try {
+    const r = await api('reg', { id, emp, p: p || undefined });
+    const res = (r.resultados || [])[0] || {};
+    cargarLicencias();
+    if (res.clave) await mostrarClave('Clave de conexión — ' + id, res.clave, `Licencia <b>${esc(id)}</b> creada para <b>${esc(emp)}</b>. Todavía falta que el asesor conecte su número.`);
+    else toast('Licencia activada: ' + id + (p ? ' (+' + p + ')' : '') + '.');
+  } catch (e) { toast('Error: ' + e.message); }
 }
 
 // 5.99.467 · «Crear licencia individual»: licencia suelta para una sola línea, SIN empresa ni cupo
@@ -848,15 +927,21 @@ function coincide(filtro, campos) {
 }
 
 async function altaLineaAdmin(emp) {
+  // 5.99.480 · "Secreto" hexadecimal ELIMINADO: el número ahora es opcional. Si no se sabe todavía, se
+  // genera sola una clave de conexión corta para compartirle al administrador y que él mismo la pegue
+  // en su WB_Send (acción "parear"), quedando su línea activa de inmediato.
   const ok = await confirmar('Línea del administrador — ' + emp, `
-    <label>Número de WhatsApp del administrador (con indicativo)<input id="fAdmP" type="text" placeholder="573001234567"></label>
-    <label>Secreto / clave del administrador (obligatorio)<input id="fAdmSec" type="text"></label>
+    <label>Número de WhatsApp del administrador (opcional; déjalo vacío si aún no lo sabes)<input id="fAdmP" type="text" placeholder="573001234567"></label>
+    <p class="sm mut" style="margin:-6px 0 0">Si no escribes el número, se genera una clave corta para que el administrador la pegue en su WB_Send y quede conectado solo.</p>
   `);
   if (!ok) return;
-  const p = $('#fAdmP').value.replace(/\D/g, ''), sec = $('#fAdmSec').value.trim();
-  if (!p) { toast('Escribe el número.'); return; }
-  if (!/^[0-9a-fA-F]{32,64}$/.test(sec)) { toast('El secreto debe ser hexadecimal, de 32 a 64 caracteres.'); return; }
-  try { await api('adm_linea', { emp, p, sec }); toast('Línea de administrador activada.'); cargarLicencias(); } catch (e) { toast('Error: ' + e.message); }
+  const p = $('#fAdmP').value.replace(/\D/g, '');
+  try {
+    const r = await api('adm_linea', { emp, p: p || undefined });
+    cargarLicencias();
+    if (r.clave) await mostrarClave('Clave de conexión — administrador', r.clave, `Línea del administrador de <b>${esc(emp)}</b> creada. Todavía falta que conecte su número.`);
+    else toast('Línea de administrador activada con el número +' + r.p + '.');
+  } catch (e) { toast('Error: ' + e.message); }
 }
 
 async function verEntrega(emp) {
