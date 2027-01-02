@@ -685,6 +685,11 @@ document.addEventListener('input', (ev) => {
   if (ev.target && ev.target.id === 'fEmpNom') {
     const cod = $('#fEmpCod'); if (cod) cod.value = codigoDesdeNombre(ev.target.value);
   }
+  // 5.99.480 · calculadora de fecha de vencimiento: "Renovar por (meses)" recalcula el Vencimiento en vivo
+  if (ev.target && ev.target.id === 'fPErenovar') {
+    const venc = $('#fPEvenc'); const n = parseInt(ev.target.value, 10);
+    if (venc && n > 0) venc.value = fechaMasMeses(n);
+  }
 });
 document.addEventListener('change', (ev) => {
   // 5.99.464 · al elegir el plan en «Nueva empresa», calcula el vencimiento sugerido si el campo está vacío
@@ -770,6 +775,8 @@ async function editarPlanEmpresa(emp) {
     <label>Cupo (puestos)<input id="fPEcupo" type="text" value="${act.cupo ?? act.limite_asesores ?? ''}"></label>
     <label>Meses por licencia<input id="fPEmeses" type="text" value="${act.meses_por_licencia ?? ''}"></label>
     <label>Vencimiento<input id="fPEvenc" type="date" value="${act.vencimiento || ''}"></label>
+    <label>Renovar por (meses, desde hoy)<input id="fPErenovar" type="text" placeholder="Ej. 1"></label>
+    <p class="sm mut" style="margin:-6px 0 0">Escribe una duración aquí y el Vencimiento de arriba se recalcula solo (hoy + esos meses); puedes seguir ajustándolo a mano después.</p>
   `);
   if (!ok) return;
   const plan = $('#fPEplan').value, cupo = $('#fPEcupo').value.trim(), meses = $('#fPEmeses').value.trim(), venc = $('#fPEvenc').value.trim();
